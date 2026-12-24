@@ -1,0 +1,142 @@
+# Tic Tac Toe: turnamen 5 ronde
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+GARIS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6],
+         [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+
+fungsi menang(p, t) {
+    untuk g dalam GARIS {
+        jika p[g[0]] == t dan p[g[1]] == t dan p[g[2]] == t {
+            kembalikan benar
+        }
+    }
+    kembalikan salah
+}
+fungsi petak(p, i) {
+    jika p[i] == "X" {
+        kembalikan warna("1;31", "X")
+    } jika_lain p[i] == "O" {
+        kembalikan warna("1;36", "O")
+    }
+    kembalikan warna("2", ke_teks(i + 1))
+}
+fungsi tampil(p, info) {
+    bersih()
+    papan_info(info)
+    cetak("╔═══╦═══╦═══╗")
+    untuk i dalam [0, 3, 6] {
+        cetak("║ " + petak(p, i) + " ║ " + petak(p, i + 1) + " ║ " + petak(p, i + 2) + " ║")
+        jika i < 6 {
+            cetak("╠═══╬═══╬═══╣")
+        }
+    }
+    cetak("╚═══╩═══╩═══╝")
+}
+# Komputer: menang, halangi, ambil tengah, sesekali ceroboh.
+# Coba satu langkah, termasuk hilangnya bidak tertua di mode gravitasi.
+fungsi bakal_menang(p, i, t, jejak, gravitasi) {
+    lama = -1
+    jika gravitasi dan panjang(jejak[t]) == 3 {
+        lama = jejak[t][0]
+        p[lama] = " "
+    }
+    p[i] = t
+    jadi = menang(p, t)
+    p[i] = " "
+    jika lama >= 0 {
+        p[lama] = t
+    }
+    kembalikan jadi
+}
+fungsi komputer(p, jejak, gravitasi) {
+    jika acak_bulat(1, 10) > 2 {
+        untuk t dalam ["O", "X"] {
+            untuk i dalam rentang(9) {
+                jika p[i] == " " {
+                    jika bakal_menang(p, i, t, jejak, gravitasi) {
+                        kembalikan i
+                    }
+                }
+            }
+        }
+        jika p[4] == " " {
+            kembalikan 4
+        }
+    }
+    selagi benar {
+        i = acak_bulat(0, 8)
+        jika p[i] == " " {
+            kembalikan i
+        }
+    }
+}
+fungsi turnamen(lawan, gravitasi) {
+    skor = 0
+    angka_x = 0
+    angka_o = 0
+    untuk ronde dalam rentang(1, 6) {
+        p = [" "] * 9
+        giliran = "X" jika ronde % 2 == 1 selain "O"
+        langkah = 0
+        jejak = {"X": [], "O": []}
+        selagi benar {
+            tampil(p, "RONDE " + ke_teks(ronde) + "/5   X " + ke_teks(angka_x) + " - " + ke_teks(angka_o) + " O")
+            jika giliran == "O" dan lawan == 1 {
+                henti(0.6)
+                i = komputer(p, jejak, gravitasi)
+            } selain {
+                jika gravitasi dan panjang(jejak[giliran]) == 3 {
+                    cetak("Bidakmu di kotak " + ke_teks(jejak[giliran][0] + 1) + " akan hilang.")
+                }
+                n = tanya("Pemain " + giliran + ", kotak: ", 1, 9)
+                jika n == kosong {
+                    kembalikan skor
+                }
+                i = n - 1
+            }
+            jika p[i] != " " {
+                lanjut
+            }
+            p[i] = giliran
+            langkah = langkah + 1
+            tambah(jejak[giliran], i)
+            jika gravitasi dan panjang(jejak[giliran]) > 3 {
+                p[hapus_pada(jejak[giliran], 0)] = " "
+            }
+            jika menang(p, giliran) {
+                jika giliran == "X" {
+                    angka_x = angka_x + 1
+                    skor = skor + max(100, 1000 - langkah * 40)
+                } selain {
+                    angka_o = angka_o + 1
+                }
+                tampil(p, giliran + " MENANG RONDE INI!")
+                bunyi()
+                hentikan
+            }
+            jika langkah == 30 atau (tidak gravitasi dan langkah == 9) {
+                tampil(p, "SERI!")
+                skor = skor + 100
+                hentikan
+            }
+            giliran = "O" jika giliran == "X" selain "X"
+        }
+        henti(2)
+    }
+    kembalikan skor
+}
+
+selagi benar {
+    judul("TIC TAC TOE", "tictactoe")
+    cetak("Gravitasi: maksimal 3 bidak, yang tertua hilang.")
+    mode = tanya("1) Klasik vs CPU 2) Gravitasi vs CPU 3) Klasik 2P 4) Gravitasi 2P: ", 1, 4)
+    jika mode == kosong {
+        hentikan
+    }
+    lawan = 1 jika mode <= 2 selain 2
+    tamat("tictactoe", turnamen(lawan, mode % 2 == 0))
+    jika tidak main_lagi() {
+        hentikan
+    }
+}

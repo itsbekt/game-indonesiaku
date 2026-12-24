@@ -1,0 +1,69 @@
+# Mesin bersama: warna, layar judul, masukan, dan rekor.
+ESC = chr(27)
+fungsi warna(kode, teks) {
+    kembalikan ESC + "[" + kode + "m" + teks + ESC + "[0m"
+}
+fungsi bersih() {
+    cetak(ESC + "[2J" + ESC + "[3J" + ESC + "[H")
+}
+fungsi bunyi() {
+    cetak(chr(7) + " ")
+}
+fungsi buka_rekor() {
+    db = db_buka("rekor.db")
+    db_eksekusi(db, "CREATE TABLE IF NOT EXISTS rekor (game TEXT, nama TEXT, skor INTEGER)")
+    kembalikan db
+}
+fungsi judul(nama, game) {
+    bersih()
+    cetak(warna("1;35", "★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆"))
+    cetak(warna("1;33", "      " + nama))
+    cetak(warna("1;35", "★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆ ★ ☆"))
+    db = buka_rekor()
+    baris = db_ambil_semua(db, "SELECT nama, skor FROM rekor WHERE game = ? ORDER BY skor DESC LIMIT 5", [game])
+    db_tutup(db)
+    cetak(warna("1;36", "      5 BESAR"))
+    urut = 0
+    untuk r dalam baris {
+        urut = urut + 1
+        cetak("      " + ke_teks(urut) + ". " + r["nama"] + "  " + ke_teks(lantai(r["skor"])))
+    }
+    input("      TEKAN ENTER UNTUK MULAI ")
+}
+fungsi papan_info(teks) {
+    cetak(warna("1;37;44", " " + teks + " "))
+}
+fungsi tanya(pesan, minimal, maksimal) {
+    selagi benar {
+        teks = input(warna("1;32", pesan))
+        jika teks == "q" atau teks == kosong {
+            kembalikan kosong
+        }
+        untuk n dalam rentang(minimal, maksimal + 1) {
+            jika teks == ke_teks(n) {
+                kembalikan n
+            }
+        }
+        cetak("Masukkan " + ke_teks(minimal) + "-" + ke_teks(maksimal) + " atau q.")
+    }
+}
+fungsi tamat(game, skor) {
+    cetak(warna("1;31", "=== GAME OVER ===  SKOR: " + ke_teks(skor)))
+    jika skor > 0 {
+        ketikan = huruf_besar(input("Inisialmu (3 huruf): "))
+        nama = ""
+        untuk i dalam rentang(min(3, panjang(ketikan))) {
+            nama = nama + ketikan[i]
+        }
+        jika nama == "" {
+            nama = "???"
+        }
+        db = buka_rekor()
+        db_eksekusi(db, "INSERT INTO rekor (game, nama, skor) VALUES (?, ?, ?)", [game, nama, skor])
+        db_tutup(db)
+        bunyi()
+    }
+}
+fungsi main_lagi() {
+    kembalikan input("Main lagi? (y/t) ") == "y"
+}

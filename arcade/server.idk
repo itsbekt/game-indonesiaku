@@ -1,0 +1,918 @@
+# ============================================================
+#  LADANG RANJAU ARCADE - mesin lengkap, 100% Indonesiaku.
+#  - HTML dirender di server, browser TIDAK butuh JavaScript.
+#  - Efek suara & musik: WAV 8-bit dibuat di memori saat boot.
+#  - Mode demo (attract) main sendiri, koin, nama rekor, panduan.
+#  Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+# ============================================================
+impor bita
+
+UKURAN = 8
+HURUF = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+G = kamus()
+
+# ------------------------------------------------------------
+# MESIN SUARA: buat WAV 8-bit mono di memori (tanpa berkas).
+# ------------------------------------------------------------
+LAJU = 16000
+SUARA = kamus()
+
+fungsi empat(n) {
+    kembalikan [n % 256, (n // 256) % 256, (n // 65536) % 256, (n // 16777216) % 256]
+}
+fungsi dua(n) {
+    kembalikan [n % 256, n // 256]
+}
+fungsi teks_bita(teks) {
+    kembalikan bita.ke_bita(teks)
+}
+# Nada kotak (chiptune) dengan peluruhan linear.
+fungsi nada(f, durasi, vol, peluruhan) {
+    n = lantai(LAJU * durasi)
+    hasil = []
+    fase = 0.0
+    langkah = f / LAJU
+    untuk i dalam rentang(n) {
+        amp = vol * (1.0 - peluruhan * i / n)
+        jika fase < 0.5 {
+            s = 128 + lantai(amp)
+        } selain {
+            s = 128 - lantai(amp)
+        }
+        tambah(hasil, min(255, max(0, s)))
+        fase = fase + langkah
+        jika fase >= 1.0 {
+            fase = fase - 1.0
+        }
+    }
+    kembalikan hasil
+}
+# Derau (noise) untuk ledakan.
+fungsi derau(durasi, vol) {
+    n = lantai(LAJU * durasi)
+    hasil = []
+    untuk i dalam rentang(n) {
+        amp = lantai(vol * (1.0 - i / n))
+        tambah(hasil, min(255, max(0, 128 + acak_bulat(-amp, amp))))
+    }
+    kembalikan hasil
+}
+# Campuran [(frekuensi, durasi, vol, peluruhan), ...] jadi satu deret bita.
+fungsi mainkan(campuran) {
+    hasil = []
+    untuk catatan dalam campuran {
+        bagian = nada(catatan[0], catatan[1], catatan[2], catatan[3])
+        hasil = hasil + bagian
+    }
+    kembalikan hasil
+}
+# Tema musik: melodi + bas oktaf di bawahnya (durasi sama persis).
+# Diletakkan di dalam fungsi agar chunk top-level tidak kebanjiran konstanta.
+fungsi tema_m() {
+    kembalikan [
+        [440, 0.2, 80, 0.5], [523, 0.2, 80, 0.5], [659, 0.2, 80, 0.5], [880, 0.4, 85, 0.7],
+        [784, 0.2, 80, 0.5], [659, 0.2, 80, 0.5], [784, 0.4, 85, 0.7],
+        [659, 0.2, 80, 0.5], [784, 0.2, 80, 0.5], [880, 0.2, 80, 0.5], [988, 0.4, 85, 0.7],
+        [880, 0.2, 80, 0.5], [784, 0.2, 80, 0.5], [659, 0.4, 85, 0.7],
+        [523, 0.2, 80, 0.5], [659, 0.2, 80, 0.5], [784, 0.2, 80, 0.5], [659, 0.4, 85, 0.7],
+        [440, 0.6, 85, 0.8],
+        [392, 0.2, 80, 0.5], [440, 0.2, 80, 0.5], [523, 0.4, 85, 0.7],
+        [440, 0.8, 85, 0.9],
+    ]
+}
+fungsi campur_tema() {
+    t = tema_m()
+    m = mainkan(t)
+    b = []
+    untuk catatan dalam t {
+        bagian = nada(catatan[0] / 4, catatan[1], 45, 0.3)
+        b = b + bagian
+    }
+    hasil = []
+    untuk i dalam rentang(panjang(m)) {
+        tambah(hasil, min(255, max(0, m[i] + b[i] - 128)))
+    }
+    kembalikan hasil
+}
+# Bingkusi deret bita PCM sebagai WAV RIFF 8-bit mono.
+fungsi wav(data) {
+    h = []
+    h = h + teks_bita("RIFF")
+    h = h + empat(36 + panjang(data))
+    h = h + teks_bita("WAVE")
+    h = h + teks_bita("fmt ")
+    h = h + empat(16)
+    h = h + dua(1)
+    h = h + dua(1)
+    h = h + empat(LAJU)
+    h = h + empat(LAJU)
+    h = h + dua(1)
+    h = h + dua(8)
+    h = h + teks_bita("data")
+    h = h + empat(panjang(data))
+    kembalikan h + data
+}
+fungsi siapkan_suara() {
+    cetak("Menyiapkan efek suara...")
+    SUARA["klik"] = wav(mainkan([[880, 0.05, 85, 1.0]]))
+    SUARA["bendera"] = wav(mainkan([[494, 0.04, 70, 0.6], [740, 0.06, 70, 0.8]]))
+    SUARA["bom"] = wav(derau(0.55, 120) + nada(55, 0.35, 70, 0.2))
+    SUARA["combo"] = wav(mainkan([
+        [523, 0.05, 85, 0.4], [659, 0.05, 85, 0.4],
+        [784, 0.05, 85, 0.4], [1047, 0.12, 95, 0.9]]))
+    SUARA["level"] = wav(mainkan([
+        [392, 0.09, 85, 0.3], [523, 0.09, 85, 0.3], [659, 0.09, 85, 0.3],
+        [784, 0.3, 95, 0.8], [659, 0.09, 80, 0.3], [784, 0.35, 95, 0.85]]))
+    SUARA["tamat"] = wav(mainkan([
+        [523, 0.18, 85, 0.5], [440, 0.18, 85, 0.5],
+        [349, 0.18, 85, 0.5], [262, 0.6, 90, 0.9]]))
+    SUARA["koin"] = wav(mainkan([[988, 0.07, 100, 0.1], [1319, 0.4, 100, 0.6]]))
+    SUARA["tolak"] = wav(mainkan([[139, 0.25, 80, 0.3], [110, 0.3, 80, 0.4]]))
+    SUARA["mulai"] = wav(mainkan([
+        [440, 0.06, 85, 0.3], [554, 0.06, 85, 0.3],
+        [659, 0.06, 85, 0.3], [880, 0.25, 95, 0.7]]))
+    SUARA["tema"] = wav(campur_tema())
+    cetak("Suara siap (" + ke_teks(panjang(SUARA)) + " efek).")
+}
+
+# ------------------------------------------------------------
+# ATURAN GAME (desain asli dipertahankan).
+# ------------------------------------------------------------
+fungsi sekitar(i) {
+    hasil = []
+    untuk a dalam [-1, 0, 1] {
+        untuk c dalam [-1, 0, 1] {
+            x = i // UKURAN + a
+            y = i % UKURAN + c
+            jika x >= 0 dan x < UKURAN dan y >= 0 dan y < UKURAN {
+                tambah(hasil, x * UKURAN + y)
+            }
+        }
+    }
+    kembalikan hasil
+}
+fungsi hitung(i) {
+    n = 0
+    untuk t dalam sekitar(i) {
+        jika G["bom"][t] {
+            n = n + 1
+        }
+    }
+    kembalikan n
+}
+fungsi level_baru() {
+    G["bom"] = [salah] * 64
+    G["petak"] = ["?"] * 64
+    G["jml"] = min(7 + G["level"], 20)
+    G["pertama"] = benar
+    G["batas"] = waktu() + 90
+    G["mulai_level"] = waktu()
+    G["terakhir"] = 0
+    G["combo"] = 0
+    G["ledakan"] = -1
+}
+fungsi mulai() {
+    G["level"] = 1
+    G["skor"] = 0
+    G["nyawa"] = 3
+    G["status"] = "main"
+    G["suara"] = ""
+    G["ledakan"] = -1
+    level_baru()
+}
+fungsi tamat() {
+    G["status"] = "tamat"
+    G["suara"] = "tamat"
+    untuk i dalam rentang(64) {
+        jika G["bom"][i] {
+            G["petak"][i] = "*"
+        }
+    }
+}
+fungsi pasang_bom(aman) {
+    bebas = sekitar(aman)
+    n = 0
+    selagi n < G["jml"] {
+        r = acak_bulat(0, 63)
+        jika tidak G["bom"][r] dan tidak (r dalam bebas) {
+            G["bom"][r] = benar
+            n = n + 1
+        }
+    }
+    G["pertama"] = salah
+}
+fungsi buka(i) {
+    jika G["petak"][i] != "?" {
+        kembalikan kosong
+    }
+    jika G["pertama"] {
+        pasang_bom(i)
+    }
+    jika G["bom"][i] {
+        G["petak"][i] = "*"
+        G["combo"] = 0
+        G["nyawa"] = G["nyawa"] - 1
+        G["ledakan"] = i
+        G["suara"] = "bom"
+        jika G["nyawa"] == 0 {
+            tamat()
+        }
+        kembalikan kosong
+    }
+    # Buka cepat berturut-turut menaikkan pengali sampai 5.
+    jika waktu() - G["terakhir"] < 4 {
+        G["combo"] = min(G["combo"] + 1, 5)
+    } selain {
+        G["combo"] = 1
+    }
+    G["terakhir"] = waktu()
+    antre = [i]
+    selagi panjang(antre) > 0 {
+        x = hapus(antre)
+        jika G["petak"][x] != "?" {
+            lanjut
+        }
+        n = hitung(x)
+        G["petak"][x] = ke_teks(n)
+        G["skor"] = G["skor"] + 10 * G["combo"]
+        jika n == 0 {
+            untuk t dalam sekitar(x) {
+                tambah(antre, t)
+            }
+        }
+    }
+    jika G["combo"] >= 5 {
+        G["suara"] = "combo"
+    } selain {
+        G["suara"] = "klik"
+    }
+    aman = 0
+    untuk p dalam G["petak"] {
+        jika p != "?" dan p != "F" dan p != "*" {
+            aman = aman + 1
+        }
+    }
+    jika aman == 64 - G["jml"] {
+        G["skor"] = G["skor"] + lantai(max(0, G["batas"] - waktu())) * 20
+        G["level"] = G["level"] + 1
+        G["nyawa"] = min(G["nyawa"] + 1, 5)
+        level_baru()
+        G["suara"] = "level"
+    }
+}
+# Pasang/cabut bendera pada satu petak (hanya saat bermain).
+fungsi tandai(i) {
+    jika G["status"] != "main" {
+        kembalikan
+    }
+    p = G["petak"][i]
+    jika p == "?" {
+        G["petak"][i] = "F"
+        G["suara"] = "bendera"
+    }selain {
+        jika p == "F" {
+            G["petak"][i] = "?"
+            G["suara"] = "klik"
+        }
+    }
+}
+# Mode demo (attract): mesin main sendiri tiap halaman dimuat.
+fungsi demo_langkah() {
+    jika G["demo_reset"] > 0 {
+        jika waktu() > G["demo_reset"] {
+            G["demo_reset"] = 0
+            G["nyawa"] = 3
+            level_baru()
+        }
+        kembalikan
+    }
+    pilihan = []
+    untuk i dalam rentang(64) {
+        jika G["petak"][i] == "?" {
+            tambah(pilihan, i)
+        }
+    }
+    jika panjang(pilihan) == 0 {
+        kembalikan
+    }
+    i = pilihan[acak_bulat(0, panjang(pilihan) - 1)]
+    lama = G["suara"]
+    buka(i)
+    jika G["status"] == "tamat" {
+        G["status"] = "demo"
+        G["demo_reset"] = waktu() + 4
+        G["nyawa"] = 3
+    }
+    G["suara"] = lama
+}
+fungsi periksa_waktu() {
+    jika G["status"] == "main" dan waktu() > G["batas"] {
+        tamat()
+    }
+}
+
+# ------------------------------------------------------------
+# MESIN KOIN & KONTROL MESIN
+# ------------------------------------------------------------
+fungsi koin() {
+    jika G["kredit"] < 3 {
+        G["kredit"] = G["kredit"] + 1
+        G["suara"] = "koin"
+    } selain {
+        G["suara"] = "tolak"
+    }
+}
+fungsi coba_mulai() {
+    jika G["status"] == "main" {
+        kembalikan
+    }
+    jika G["kredit"] >= 1 {
+        G["kredit"] = G["kredit"] - 1
+        mulai()
+        G["suara"] = "mulai"
+    } selain {
+        G["suara"] = "tolak"
+    }
+}
+fungsi ganti_mode() {
+    jika G["mode"] == "buka" {
+        G["mode"] = "tandai"
+    } selain {
+        G["mode"] = "buka"
+    }
+    G["suara"] = "bendera"
+}
+fungsi ganti_suara() {
+    G["musik"] = tidak G["musik"]
+    jika G["musik"] {
+        G["suara"] = "tema"
+    }
+}
+fungsi huruf_putar(h, arah) {
+    p = 0
+    untuk i dalam rentang(26) {
+        jika HURUF[i] == h {
+            p = i
+        }
+    }
+    p = (p + arah) % 26
+    jika p < 0 {
+        p = p + 26
+    }
+    kembalikan chr(p)
+}
+# Nol di depan angka sampai lebar tertentu (tampilan LED mesin).
+fungsi nol_depan(n, lebar) {
+    s = ke_teks(n)
+    selagi panjang(s) < lebar {
+        s = "0" + s
+    }
+    kembalikan s
+}
+
+# ------------------------------------------------------------
+# REKOR (SQLite, skema lama dipertahankan).
+# ------------------------------------------------------------
+fungsi db_rekor() {
+    db = db_buka("rekor.db")
+    db_eksekusi(db, "CREATE TABLE IF NOT EXISTS rekor (game TEXT, nama TEXT, skor INTEGER)")
+    kembalikan db
+}
+fungsi simpan() {
+    nama = ""
+    untuk h dalam G["nama"] {
+        nama = nama + h
+    }
+    db = db_rekor()
+    db_eksekusi(db, "INSERT INTO rekor (game, nama, skor) VALUES (?, ?, ?)", ["arcade", nama, G["skor"]])
+    lama = db_ambil_semua(db, "SELECT skor FROM rekor WHERE game = ? ORDER BY skor DESC LIMIT 1", ["arcade"])
+    db_tutup(db)
+    G["rekord_baru"] = salah
+    jika panjang(lama) == 0 atau G["skor"] > lantai(lama[0]["skor"]) {
+        G["rekord_baru"] = benar
+    }
+    G["status"] = "demo"
+    G["suara"] = ""
+    G["nyawa"] = 3
+    level_baru()
+}
+
+# ------------------------------------------------------------
+# TAMPILAN (HTML render di server, tanpa JavaScript).
+# ------------------------------------------------------------
+fungsi svg_bendera() {
+    kembalikan (
+        '<svg viewBox="0 0 11 11" width="20" height="20">' +
+        '<rect x="2" y="1" width="1" height="9" fill="#c8c8d0"/>' +
+        '<rect x="1" y="0" width="3" height="2" fill="#ffd60a"/>' +
+        '<rect x="3" y="2" width="6" height="1" fill="#ff3b30"/>' +
+        '<rect x="3" y="3" width="5" height="1" fill="#ff3b30"/>' +
+        '<rect x="3" y="4" width="4" height="1" fill="#ff3b30"/>' +
+        '<rect x="3" y="5" width="3" height="1" fill="#ff3b30"/>' +
+        '</svg>'
+    )
+}
+
+fungsi svg_bom() {
+    kembalikan (
+        '<svg viewBox="0 0 11 11" width="20" height="20">' +
+        '<rect x="5" y="0" width="1" height="2" fill="#ffb000"/>' +
+        '<rect x="4" y="2" width="3" height="1" fill="#e8e8f0"/>' +
+        '<rect x="2" y="3" width="7" height="1" fill="#e8e8f0"/>' +
+        '<rect x="1" y="4" width="9" height="3" fill="#e8e8f0"/>' +
+        '<rect x="2" y="7" width="7" height="1" fill="#e8e8f0"/>' +
+        '<rect x="4" y="8" width="3" height="1" fill="#e8e8f0"/>' +
+        '<rect x="3" y="4" width="1" height="1" fill="#8888a0"/>' +
+        '</svg>'
+    )
+}
+
+fungsi svg_hati_merah() {
+    kembalikan (
+        '<svg viewBox="0 0 7 6" width="18" height="16">' +
+        '<rect x="1" y="0" width="2" height="1" fill="#ff3b30"/>' +
+        '<rect x="4" y="0" width="2" height="1" fill="#ff3b30"/>' +
+        '<rect x="0" y="1" width="7" height="2" fill="#ff3b30"/>' +
+        '<rect x="1" y="3" width="5" height="1" fill="#ff3b30"/>' +
+        '<rect x="2" y="4" width="3" height="1" fill="#ff3b30"/>' +
+        '<rect x="3" y="5" width="1" height="1" fill="#ff3b30"/>' +
+        '</svg>'
+    )
+}
+
+fungsi svg_hati_kosong() {
+    kembalikan (
+        '<svg viewBox="0 0 7 6" width="18" height="16">' +
+        '<rect x="1" y="0" width="2" height="1" fill="#3a3a4e"/>' +
+        '<rect x="4" y="0" width="2" height="1" fill="#3a3a4e"/>' +
+        '<rect x="0" y="1" width="7" height="2" fill="#3a3a4e"/>' +
+        '<rect x="1" y="3" width="5" height="1" fill="#3a3a4e"/>' +
+        '<rect x="2" y="4" width="3" height="1" fill="#3a3a4e"/>' +
+        '<rect x="3" y="5" width="1" height="1" fill="#3a3a4e"/>' +
+        '</svg>'
+    )
+}
+
+fungsi kode_css() {
+    kembalikan (
+    "* { margin: 0; padding: 0; box-sizing: border-box; }\n" +
+    "body { background: #07070d; color: #e8e8f0; font-family: 'Courier New', monospace;" +
+    " font-weight: bold; display: flex; justify-content: center; padding: 14px 6px; }\n" +
+    ".kabinet { width: 100%; max-width: 520px; background: linear-gradient(#181828, #101018);" +
+    " border: 4px solid #2c2c48; border-radius: 10px; padding: 14px;" +
+    " box-shadow: 0 0 34px rgba(80, 60, 220, 0.28), inset 0 0 60px rgba(0,0,0,0.5); }\n" +
+    ".judul { text-align: center; font-size: 30px; letter-spacing: 5px; color: #ffd60a;" +
+    " text-shadow: 0 3px 0 #8a6d00, 0 5px 0 #000, 0 0 22px rgba(255,214,10,0.55); margin-bottom: 4px; }\n" +
+    ".subjudul { text-align: center; font-size: 10px; letter-spacing: 3px; color: #6a6a90; margin-bottom: 12px; }\n" +
+    ".layar { position: relative; background: #0d0d18; border: 3px solid #26263e; border-radius: 6px;" +
+    " padding: 12px; overflow: hidden; }\n" +
+    ".layar::after { content: ''; position: absolute; inset: 0; pointer-events: none;" +
+    " background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px," +
+    " transparent 1px, transparent 3px); }\n" +
+    ".hud { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 10px; }\n" +
+    ".kotak { background: #000; border: 2px solid #303048; border-radius: 4px; padding: 5px 9px; text-align: center; }\n" +
+    ".label { font-size: 9px; letter-spacing: 2px; color: #6a6a90; }\n" +
+    ".led { font-size: 17px; color: #ff5c5c; text-shadow: 0 0 7px rgba(255,40,40,0.9); }\n" +
+    ".led.kuning { color: #ffd60a; text-shadow: 0 0 7px rgba(255,214,10,0.9); }\n" +
+    ".baris2 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;" +
+    " justify-content: center; margin-bottom: 10px; }\n" +
+    ".hati { display: inline-block; line-height: 0; }\n" +
+    ".lampu { display: inline-block; width: 10px; height: 10px; border-radius: 50%;" +
+    " background: #26263a; border: 1px solid #3a3a52; margin: 0 2px; }\n" +
+    ".lampu.nyala { background: #ff9e00; box-shadow: 0 0 8px #ff9e00; }\n" +
+    ".fuse { flex: 1; min-width: 130px; height: 12px; background: #16161f; border: 2px solid #303048; border-radius: 3px; overflow: hidden; }\n" +
+    ".fuse i { display: block; height: 100%; background: linear-gradient(90deg, #2ecc40, #ffd60a 60%, #ff4136); }\n" +
+    ".fuse.mepet i { animation: kedip 0.5s steps(2) infinite; }\n" +
+    ".papan { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; background: #08080f;" +
+    " border: 3px ridge #3a3a5c; padding: 5px; }\n" +
+    ".p { aspect-ratio: 1; display: flex; align-items: center; justify-content: center;" +
+    " font-size: 15px; text-decoration: none; line-height: 1; }\n" +
+    ".p.tertutup { background: #767690; border-top: 3px solid #a6a6c2; border-left: 3px solid #a6a6c2;" +
+    " border-bottom: 3px solid #46465c; border-right: 3px solid #46465c; }\n" +
+    ".p.tertutup:hover { filter: brightness(1.2); }\n" +
+    ".p.tertutup:active { border-style: inset; }\n" +
+    ".p.terbuka { background: #14141f; border: 1px solid #23233a; }\n" +
+    ".p.bom { background: #38101a; }\n" +
+    ".p.ledakan { background: #7a1420; animation: kedip 0.35s steps(2) infinite; }\n" +
+    ".n1 { color: #5c5cff; } .n2 { color: #4dff4d; } .n3 { color: #ff5c5c; } .n4 { color: #9c7aff; }\n" +
+    ".n5 { color: #ff9e4d; } .n6 { color: #4dffff; } .n7 { color: #ffffff; } .n8 { color: #a8a8b8; } .n0 { color: #6a6a80; }\n" +
+    ".panel { margin-top: 12px; text-align: center; }\n" +
+    ".tombol { display: inline-block; margin: 4px; padding: 9px 14px; background: #1c1c30; color: #ffd60a;" +
+    " border: 3px outset #56568a; border-radius: 3px; text-decoration: none; font-size: 12px; letter-spacing: 1px; }\n" +
+    ".tombol:active { border-style: inset; }\n" +
+    ".tombol.merah { color: #ff5c5c; border-color: #7a3040; }\n" +
+    ".tombol.hijau { color: #4dff4d; border-color: #2c6a30; }\n" +
+    ".kedip { animation: kedip 1s steps(2) infinite; }\n" +
+    ".besar { font-size: 17px; letter-spacing: 3px; color: #ffd60a; margin: 8px 0;" +
+    " text-shadow: 0 0 12px rgba(255,214,10,0.7); }\n" +
+    ".petunjuk { font-size: 10px; color: #8a8aa8; letter-spacing: 1px; margin: 6px 0; }\n" +
+    ".tabel { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }\n" +
+    ".tabel td, .tabel th { border: 1px solid #303048; padding: 4px 8px; text-align: center; }\n" +
+    ".tabel th { background: #1c1c30; color: #ffd60a; letter-spacing: 2px; font-size: 10px; }\n" +
+    ".slot { display: inline-block; width: 40px; height: 46px; line-height: 40px; font-size: 26px;" +
+    " background: #000; color: #ff5c5c; border: 2px solid #56568a; margin: 3px; text-shadow: 0 0 8px rgba(255,40,40,0.9); }\n" +
+    ".huruf { display: inline-block; margin: 0 3px; }\n" +
+    ".huruf a { color: #4dffff; text-decoration: none; font-size: 16px; padding: 0 6px; }\n" +
+    "@keyframes kedip { 50% { opacity: 0.15; } }\n" +
+    ".bantuan { font-size: 12px; line-height: 1.7; color: #c8c8dc; text-align: left; padding: 4px 8px; }\n" +
+    ".bantuan b { color: #ffd60a; }\n"
+    )
+}
+
+fungsi bagian_suara() {
+    s = G["suara"]
+    G["suara"] = ""
+    jika s == "" {
+        kembalikan ""
+    }
+    kembalikan '<audio src="/sfx/' + s + '.wav" autoplay></audio>'
+}
+
+fungsi papan_html() {
+    isi = ""
+    untuk i dalam rentang(64) {
+        p = G["petak"][i]
+        arah = "/buka/" + ke_teks(i)
+        jika G["mode"] == "tandai" {
+            arah = "/tandai/" + ke_teks(i)
+        }
+        kls = "p"
+        isi_petak = "&nbsp;"
+        jika p == "?" {
+            kls = kls + " tertutup"
+        }jika_lain p == "F" {
+            isi_petak = svg_bendera()
+        }jika_lain p == "*" {
+            isi_petak = svg_bom()
+            kls = kls + " bom"
+        }selain {
+            kls = kls + " terbuka n" + p
+            isi_petak = p
+        }
+        jika i == G["ledakan"] {
+            kls = kls + " ledakan"
+        }
+        isi = isi + '<a class="' + kls + '" href="' + arah + '">' + isi_petak + '</a>'
+    }
+    kembalikan '<div class="papan">' + isi + '</div>'
+}
+
+fungsi hud_html(rekor) {
+    hearts = ""
+    untuk n dalam rentang(5) {
+        jika n < G["nyawa"] {
+            hearts = hearts + '<span class="hati">' + svg_hati_merah() + '</span>'
+        }selain {
+            hearts = hearts + '<span class="hati">' + svg_hati_kosong() + '</span>'
+        }
+    }
+    lampu = ""
+    untuk n dalam rentang(5) {
+        jika n < G["combo"] {
+            lampu = lampu + '<i class="lampu nyala"></i>'
+        }selain {
+            lampu = lampu + '<i class="lampu"></i>'
+        }
+    }
+    # Hitung mundur hanya aktif saat bermain; di demo/tamat fuse tampil penuh.
+    sisa = 90
+    pct = 100
+    jika G["status"] == "main" {
+        sisa = max(0, lantai(G["batas"] - waktu()))
+        pct = max(0, min(100, (G["batas"] - waktu()) / 90 * 100))
+    }
+    kelas_fuse = "fuse"
+    jika pct < 25 {
+        kelas_fuse = kelas_fuse + " mepet"
+    }
+    mode_teks = "KLIK: BUKA"
+    jika G["mode"] == "tandai" {
+        mode_teks = "KLIK: PASANG BENDERA"
+    }
+    suara_teks = "SUARA: " + ("NYALA" jika G["musik"] selain "MATI")
+    kembalikan (
+        '<div class="hud">'
+        + '<div class="kotak"><div class="label">LEVEL</div><div class="led kuning">' + ke_teks(G["level"]) + '</div></div>'
+        + '<div class="kotak"><div class="label">SKOR</div><div class="led">' + nol_depan(G["skor"], 5) + '</div></div>'
+        + '<div class="kotak"><div class="label">REKOR</div><div class="led kuning">' + nol_depan(rekor, 5) + '</div></div>'
+        + '<div class="kotak"><div class="label">KREDIT</div><div class="led">' + ke_teks(G["kredit"]) + '</div></div>'
+        + '</div>'
+        + '<div class="baris2"><span>' + hearts + '</span><span>' + lampu + '</span>'
+        + '<span class="led kuning" style="font-size:12px">' + mode_teks + '</span></div>'
+        + '<div class="baris2"><div class="' + kelas_fuse + '"><i style="width:' + ke_teks(lantai(pct)) + '%"></i></div>'
+        + '<span class="led">' + nol_depan(sisa, 2) + '</span>'
+        + '<span class="led kuning" style="font-size:10px">' + suara_teks + '</span></div>'
+    )
+}
+
+fungsi top5_html(rekor) {
+    jika panjang(rekor) == 0 {
+        kembalikan ""
+    }
+    isi = '<table class="tabel"><tr><th>#</th><th>NAMA</th><th>SKOR</th></tr>'
+    nomor = 1
+    untuk r dalam rekor {
+        isi = isi + '<tr><td>' + ke_teks(nomor) + '</td><td>' + r["nama"] + '</td><td>' + ke_teks(r["skor"]) + '</td></tr>'
+        nomor = nomor + 1
+    }
+    kembalikan isi + '</table>'
+}
+
+fungsi panel_html() {
+    jika G["status"] == "demo" {
+        kembalikan (
+            '<div class="panel"><div class="besar kedip">MASUKKAN KOIN</div>'
+            + '<a class="tombol hijau" href="/koin">+ KOIN</a>'
+            + '<a class="tombol" href="/mulai">MULAI</a>'
+            + '<a class="tombol" href="/bantuan">CARA BERMAIN</a></div>'
+        )
+    }
+    jika G["status"] == "tamat" {
+        slot = ""
+        untuk i dalam rentang(3) {
+            h = G["nama"][i]
+            slot = slot + '<span class="slot">' + h + '</span>'
+            slot = slot + '<span class="huruf"><a href="/nama/' + ke_teks(i) + '/b">&#9650;</a>'
+            slot = slot + '<a href="/nama/' + ke_teks(i) + '/t">&#9660;</a></span>'
+        }
+        pesan = ''
+        jika G["rekord_baru"] {
+            pesan = '<div class="besar kedip">REKOR BARU!</div>'
+        }
+        kembalikan (
+            '<div class="panel"><div class="besar">SKOR AKHIR: ' + nol_depan(G["skor"], 5) + '</div>'
+            + pesan + '<div class="petunjuk">MASUKKAN INISIAL (3 HURUF)</div>' + slot
+            + '<div><a class="tombol hijau" href="/simpan">SIMPAN</a>'
+            + '<a class="tombol" href="/koin">+ KOIN</a>'
+            + '<a class="tombol merah" href="/mulai">MAIN LAGI</a></div></div>'
+        )
+    }
+    kembalikan (
+        '<div class="panel">'
+        + '<a class="tombol" href="/mode">GANTI MODE</a>'
+        + '<a class="tombol" href="/suara">SUARA</a>'
+        + '<a class="tombol" href="/bantuan">BANTUAN</a></div>'
+    )
+}
+
+fungsi halaman() {
+    periksa_waktu()
+    jika G["status"] == "demo" {
+        demo_langkah()
+    }
+    rekor = []
+    coba {
+        db = db_buka("rekor.db")
+        rekor = db_ambil_semua(db, "SELECT nama, skor FROM rekor WHERE game = ? ORDER BY skor DESC LIMIT 5", ["arcade"])
+        db_tutup(db)
+    }kecuali e {
+        rekor = []
+    }
+    rekor_terbaik = 0
+    jika panjang(rekor) > 0 {
+        rekor_terbaik = lantai(rekor[0]["skor"])
+    }
+    segarkan = ''
+    jika G["status"] == "main" atau G["status"] == "demo" {
+        segarkan = '<meta http-equiv="refresh" content="2">'
+    }
+    kembalikan (
+        '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + segarkan
+        + '<title>Ladang Ranjau</title><style>' + kode_css() + '</style></head><body>'
+        + '<div class="kabinet"><div class="judul">LADANG RANJAU</div>'
+        + '<div class="subjudul">ARCADE 1994 &middot; 8x8</div>'
+        + '<div class="layar">'
+        + hud_html(rekor_terbaik)
+        + papan_html()
+        + panel_html()
+        + top5_html(rekor)
+        + '</div></div>'
+        + bagian_suara()
+        + '</body></html>'
+    )
+}
+
+fungsi halaman_bantuan() {
+    kembalikan (
+        '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + '<title>Cara Bermain - Ladang Ranjau</title><style>' + kode_css() + '</style></head><body>'
+        + '<div class="kabinet"><div class="judul">CARA BERMAIN</div>'
+        + '<div class="layar"><div class="bantuan">'
+        + '<b>TUJUAN:</b> Buka semua petak aman sebelum waktu habis.<br><br>'
+        + '<b>KONTROL:</b> Klik petak untuk <b>MEMBUKA</b>. Tekan "GANTI MODE" untuk memasang <b>BENDERA</b>.<br><br>'
+        + '<b>ANGKA:</b> Menunjukkan berapa ranjau di 8 petak sekelilingnya.<br><br>'
+        + '<b>SKOR:</b> +10 per petak dibuka. Buka cepat berturut-turut menaikkan <b>COMBO</b> sampai pengali 5.<br><br>'
+        + '<b>WAKTU:</b> 90 detik per level. Sisa waktu bertambah ke skor saat level tuntas.<br><br>'
+        + '<b>NYAWA:</b> 3 nyawa. Menendang ranjau kehilangan 1 nyawa. Naik level menambah 1 nyawa (maks 5).<br><br>'
+        + '<b>KOIN:</b> Masukkan koin (maks 3 kredit) lalu tekan MULAI.<br><br>'
+        + '<b>LEVEL:</b> Ranjau bertambah tiap level (maks 20). Klik pertama selalu aman.<br><br>'
+        + '</div><div class="panel"><a class="tombol" href="/">KEMBALI</a></div></div></div>'
+        + '</body></html>'
+    )
+}
+
+# ============================================================
+# BAGIAN 4: PELAYANAN HTTP (soket mentah; browser 0 JavaScript).
+# ============================================================
+
+# Baca satu permintaan HTTP sampai baris kosong penutup (CRLF CRLF)
+# atau batas 8192 bita. Daftar kosong = klien menutup koneksi.
+fungsi baca_permintaan(klien) {
+    data = []
+    selagi benar {
+        bita = soket_baca_bita(klien)
+        jika panjang(bita) == 0 {
+            hentikan
+        }
+        untuk b dalam bita {
+            tambah(data, b)
+        }
+        n = panjang(data)
+        jika n >= 4 dan data[n - 4] == 13 dan data[n - 3] == 10 dan data[n - 2] == 13 dan data[n - 1] == 10 {
+            hentikan
+        }
+        jika n >= 8192 {
+            hentikan
+        }
+    }
+    kembalikan data
+}
+
+# Ambil path dari baris pertama "METODE path VERSI".
+fungsi ambil_path(data) {
+    jika panjang(data) == 0 {
+        kembalikan "/"
+    }
+    baris = ""
+    untuk b dalam data {
+        jika b == 13 {
+            hentikan
+        }
+        baris = baris + chr(b)
+    }
+    spasi1 = -1
+    spasi2 = -1
+    untuk i dalam rentang(panjang(baris)) {
+        jika baris[i] == " " {
+            jika spasi1 == -1 {
+                spasi1 = i
+            }selain {
+                spasi2 = i
+                hentikan
+            }
+        }
+    }
+    jika spasi1 == -1 atau spasi2 == -1 {
+        kembalikan "/"
+    }
+    kembalikan baris[spasi1 + 1:spasi2]
+}
+
+# Number bagian path ("12" -> 12); selain itu -1.
+fungsi angka_petak(s) {
+    jika panjang(s) == 0 {
+        kembalikan -1
+    }
+    n = 0
+    untuk c dalam s {
+        v = ord(c) - 48
+        jika v < 0 atau v > 9 {
+            kembalikan -1
+        }
+        n = n * 10 + v
+    }
+    kembalikan n
+}
+
+fungsi kirim_html(klien, isi) {
+    soket_tulis(klien, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n")
+    soket_tulis(klien, isi)
+}
+
+fungsi kirim_alih(klien) {
+    soket_tulis(klien, "HTTP/1.1 302 Found\r\nLocation: /\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+}
+
+fungsi kirim_404(klien) {
+    soket_tulis(klien, "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<html><body style=\"background:#111;color:#eee;font-family:monospace\"><h1>404</h1><a href=\"/\">KEMBALI KE MESIN</a></body></html>")
+}
+
+fungsi kirim_wav(klien, nama) {
+    jika tidak (nama dalam SUARA) {
+        kirim_404(klien)
+        kembalikan
+    }
+    data = SUARA[nama]
+    soket_tulis(klien, "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: " + ke_teks(panjang(data)) + "\r\nConnection: close\r\n\r\n")
+    soket_tulis(klien, data)
+}
+
+fungsi tangani(klien, path) {
+    jika path == "/" {
+        kirim_html(klien, halaman())
+        kembalikan
+    }
+    jika path == "/bantuan" {
+        kirim_html(klien, halaman_bantuan())
+        kembalikan
+    }
+    jika path == "/koin" {
+        koin()
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika path == "/mulai" {
+        coba_mulai()
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika path == "/mode" {
+        ganti_mode()
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika path == "/suara" {
+        ganti_suara()
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika path == "/simpan" {
+        jika G["status"] == "tamat" {
+            simpan()
+        }
+        kirim_alih(klien)
+        kembalikan
+    }
+    n = panjang(path)
+    jika n >= 6 dan path[1:6] == "buka/" {
+        i = angka_petak(path[6:])
+        jika i >= 0 dan i < 64 dan G["status"] == "main" {
+            buka(i)
+        }
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika n >= 8 dan path[1:8] == "tandai/" {
+        i = angka_petak(path[8:])
+        jika i >= 0 dan i < 64 {
+            tandai(i)
+        }
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika n >= 9 dan path[1:6] == "nama/" {
+        h = path[6]
+        d = path[8]
+        jika h >= "0" dan h <= "2" {
+            slot = ord(h) - 48
+            arah = 1
+            jika d == "t" {
+                arah = -1
+            }
+            G["nama"][slot] = huruf_putar(G["nama"][slot], arah)
+            G["suara"] = "klik"
+        }
+        kirim_alih(klien)
+        kembalikan
+    }
+    jika n >= 10 dan path[1:5] == "sfx/" {
+        kirim_wav(klien, path[5:n - 4])
+        kembalikan
+    }
+    kirim_404(klien)
+}
+
+# ============================================================
+# LOOP UTAMA SERVER
+# ============================================================
+G["level"] = 1
+G["skor"] = 0
+G["nyawa"] = 3
+G["status"] = "demo"
+G["suara"] = ""
+G["ledakan"] = -1
+G["mode"] = "buka"
+G["musik"] = benar
+G["kredit"] = 0
+G["nama"] = ["A", "A", "A"]
+G["rekord_baru"] = salah
+G["demo_reset"] = 0
+level_baru()
+siapkan_suara()
+dengar = soket_dengar(8080)
+cetak("LADANG RANJAU siap di http://127.0.0.1:8080")
+selagi benar {
+    klien = soket_terima(dengar)
+    soket_batas_waktu(klien, 10)
+    coba {
+        data = baca_permintaan(klien)
+        path = ambil_path(data)
+        tangani(klien, path)
+    }kecuali e {
+        # Klien putus atau koneksi timeout: diam saja, tutup.
+    }
+    soket_tutup(klien)
+}

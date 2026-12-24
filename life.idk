@@ -1,0 +1,86 @@
+# Game of Life: puzzle koloni
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+U = 20
+fungsi generasi_baru(sel) {
+    baru = [0] * (U * U)
+    untuk b dalam rentang(U) {
+        untuk k dalam rentang(U) {
+            n = 0
+            untuk i dalam [-1, 0, 1] {
+                untuk j dalam [-1, 0, 1] {
+                    jika i != 0 atau j != 0 {
+                        # tepi tersambung ke sisi seberang
+                        n = n + sel[((b + i + U) % U) * U + (k + j + U) % U]
+                    }
+                }
+            }
+            jika n == 3 atau (n == 2 dan sel[b * U + k] == 1) {
+                baru[b * U + k] = 1
+            }
+        }
+    }
+    kembalikan baru
+}
+fungsi tampil(sel, info) {
+    bersih()
+    papan_info(info)
+    cetak("   01020304050607080910111213141516171819 20")
+    untuk b dalam rentang(U) {
+        teks = ke_teks(b + 1) + " "
+        jika b < 9 {
+            teks = " " + teks
+        }
+        untuk k dalam rentang(U) {
+            teks = teks + (warna("1;32", "██") jika sel[b * U + k] == 1 selain "··")
+        }
+        cetak(teks)
+    }
+}
+# [jatah sel, jumlah generasi, populasi minimal]
+LEVEL = [[5, 10, 4], [6, 30, 12], [7, 50, 30]]
+
+fungsi main_level(nomor) {
+    jatah = LEVEL[nomor - 1][0]
+    lama = LEVEL[nomor - 1][1]
+    target = LEVEL[nomor - 1][2]
+    sel = [0] * (U * U)
+    selagi jumlah(sel) < jatah {
+        tampil(sel, "LV " + ke_teks(nomor) + ": " + ke_teks(jatah) + " sel, hidup >= " + ke_teks(target) + " di generasi " + ke_teks(lama))
+        b = tanya("Baris: ", 1, U)
+        k = tanya("Kolom: ", 1, U)
+        jika b == kosong atau k == kosong {
+            kembalikan 0
+        }
+        sel[(b - 1) * U + k - 1] = 1
+    }
+    untuk g dalam rentang(1, lama + 1) {
+        sel = generasi_baru(sel)
+        tampil(sel, "GENERASI " + ke_teks(g) + "  POPULASI " + ke_teks(jumlah(sel)))
+        henti(0.1)
+    }
+    jika jumlah(sel) >= target {
+        cetak("KOLONI BERTAHAN!")
+        henti(2)
+        kembalikan jumlah(sel) * 10 * nomor
+    }
+    cetak("KOLONI GAGAL.")
+    kembalikan 0
+}
+
+selagi benar {
+    judul("LIFE LAB", "life")
+    skor = 0
+    untuk nomor dalam [1, 2, 3] {
+        nilai = main_level(nomor)
+        jika nilai == 0 {
+            hentikan
+        }
+        skor = skor + nilai
+    }
+    tamat("life", skor)
+    jika tidak main_lagi() {
+        hentikan
+    }
+}

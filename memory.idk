@@ -1,0 +1,141 @@
+# Memory: 3 stage, nyawa, combo
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+fungsi tampil(k, buka, info) {
+    bersih()
+    papan_info(info)
+    untuk b dalam rentang((panjang(k) + 3) // 4) {
+        teks = ""
+        untuk c dalam rentang(4) {
+            i = b * 4 + c
+            jika i >= panjang(k) {
+                lanjut
+            }
+            jika buka[i] {
+                teks = teks + warna("1;30;43", "  " + k[i] + " ") + " "
+            } selain {
+                nomor = ke_teks(i + 1)
+                jika i < 9 {
+                    nomor = " " + nomor
+                }
+                teks = teks + warna("1;37;45", " " + nomor + " ") + " "
+            }
+        }
+        cetak(teks)
+        cetak("")
+    }
+}
+fungsi pilih(buka) {
+    selagi benar {
+        n = tanya("Kartu: ", 1, panjang(buka))
+        jika n == kosong {
+            kembalikan -1
+        }
+        jika tidak buka[n - 1] {
+            kembalikan n - 1
+        }
+    }
+}
+# Jebakan: mengacak semua kartu yang masih tertutup.
+fungsi acak_tertutup(k, buka) {
+    untuk i dalam rentang(panjang(k)) {
+        j = acak_bulat(0, panjang(k) - 1)
+        jika tidak buka[i] dan tidak buka[j] {
+            s = k[i]
+            k[i] = k[j]
+            k[j] = s
+        }
+    }
+}
+fungsi campaign() {
+    skor = 0
+    nyawa = 8
+    stage = 0
+    untuk pasang dalam [4, 6, 8] {
+        stage = stage + 1
+        k = []
+        untuk i dalam rentang(pasang) {
+            tambah(k, chr(65 + i))
+            tambah(k, chr(65 + i))
+        }
+        tambah(k, "!")
+        i = panjang(k) - 1
+        selagi i > 0 {
+            j = acak_bulat(0, i)
+            s = k[i]
+            k[i] = k[j]
+            k[j] = s
+            i = i - 1
+        }
+        buka = [salah] * panjang(k)
+        dapat = 0
+        combo = 0
+        selagi dapat < pasang {
+            info = "STAGE " + ke_teks(stage) + "  NYAWA " + ke_teks(nyawa) + "  SKOR " + ke_teks(skor)
+            tampil(k, buka, info)
+            a = pilih(buka)
+            jika a < 0 {
+                kembalikan skor
+            }
+            buka[a] = benar
+            jika k[a] == "!" {
+                nyawa = nyawa - 1
+                
+                acak_tertutup(k, buka)
+                tampil(k, buka, "JEBAKAN! Kartu teracak.")
+                bunyi()
+                henti(2)
+                jika nyawa == 0 {
+                    kembalikan skor
+                }
+                lanjut
+            }
+            tampil(k, buka, info)
+            b = pilih(buka)
+            jika b < 0 {
+                kembalikan skor
+            }
+            buka[b] = benar
+            jika k[b] == "!" {
+                nyawa = nyawa - 1
+                buka[a] = salah
+                acak_tertutup(k, buka)
+                tampil(k, buka, "JEBAKAN! Kartu teracak.")
+                bunyi()
+                henti(2)
+                jika nyawa == 0 {
+                    kembalikan skor
+                }
+                lanjut
+            }
+            tampil(k, buka, info)
+            jika k[a] == k[b] {
+                dapat = dapat + 1
+                combo = combo + 1
+                skor = skor + 100 * combo
+                bunyi()
+            } selain {
+                combo = 0
+                nyawa = nyawa - 1
+                buka[a] = salah
+                buka[b] = salah
+            }
+            henti(1.5)
+            jika nyawa == 0 {
+                kembalikan skor
+            }
+        }
+        nyawa = nyawa + 4
+    }
+    cetak("SEMUA STAGE TAMAT!")
+    kembalikan skor + nyawa * 200
+}
+
+selagi benar {
+    judul("MEMORY QUEST", "memory")
+    tamat("memory", campaign())
+    jika tidak main_lagi() {
+        hentikan
+    }
+}

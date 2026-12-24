@@ -1,0 +1,196 @@
+# Connect 4
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+fungsi di_dalam(b, k) {
+    kembalikan b >= 0 dan b < 6 dan k >= 0 dan k < 7
+}
+fungsi menang(p, t) {
+    untuk b dalam rentang(6) {
+        untuk k dalam rentang(7) {
+            untuk a dalam [[0, 1], [1, 0], [1, 1], [1, -1]] {
+                n = 0
+                selagi n < 4 dan di_dalam(b + a[0] * n, k + a[1] * n) {
+                    jika p[b + a[0] * n][k + a[1] * n] != t {
+                        hentikan
+                    }
+                    n = n + 1
+                }
+                jika n == 4 {
+                    kembalikan benar
+                }
+            }
+        }
+    }
+    kembalikan salah
+}
+fungsi dasar(p, k) {
+    b = 5
+    selagi b >= 0 {
+        jika p[b][k] == " " {
+            kembalikan b
+        }
+        b = b - 1
+    }
+    kembalikan -1
+}
+fungsi tampil(p) {
+    bersih()
+    papan_info("CONNECT 4")
+    cetak("  1   2   3   4   5   6   7")
+    untuk b dalam rentang(6) {
+        teks = warna("34", "║")
+        untuk k dalam rentang(7) {
+            isi = " "
+            jika p[b][k] == "X" {
+                isi = warna("1;31", "●")
+            } jika_lain p[b][k] == "O" {
+                isi = warna("1;33", "●")
+            }
+            teks = teks + " " + isi + " " + warna("34", "║")
+        }
+        cetak(teks)
+    }
+    cetak(warna("34", "╚═══╩═══╩═══╩═══╩═══╩═══╩═══╝"))
+}
+fungsi coba_langkah(p, k, t) {
+    b = dasar(p, k)
+    jika b == -1 {
+        kembalikan salah
+    }
+    p[b][k] = t
+    hasil = menang(p, t)
+    p[b][k] = " "
+    kembalikan hasil
+}
+fungsi ancaman(p) {
+    n = 0
+    untuk k dalam rentang(7) {
+        jika coba_langkah(p, k, "O") {
+            n = n + 1
+        }
+    }
+    kembalikan n
+}
+fungsi komputer(p, level) {
+    jika acak_bulat(1, 10) <= level * 3 + 1 {
+        untuk t dalam ["O", "X"] {
+            untuk k dalam rentang(7) {
+                jika coba_langkah(p, k, t) {
+                    kembalikan k
+                }
+            }
+        }
+    }
+    # Bos terakhir: cari langkah aman dengan ancaman terbanyak.
+    jika level == 3 {
+        pilihan = -1
+        terbaik = -1
+        untuk k dalam rentang(7) {
+            b = dasar(p, k)
+            jika b >= 0 {
+                p[b][k] = "O"
+                nilai = ancaman(p) * 10 + 3 - abs(k - 3)
+                jika tidak coba_langkah(p, k, "X") dan nilai > terbaik {
+                    terbaik = nilai
+                    pilihan = k
+                }
+                p[b][k] = " "
+            }
+        }
+        jika pilihan >= 0 {
+            kembalikan pilihan
+        }
+    }
+    # Utamakan tengah, hindari membuka jalan menang lawan.
+    untuk k dalam [3, 2, 4, 1, 5, 0, 6] {
+        b = dasar(p, k)
+        jika b >= 0 {
+            p[b][k] = "O"
+            bahaya = coba_langkah(p, k, "X")
+            p[b][k] = " "
+            jika tidak bahaya dan acak_bulat(1, 10) > 3 {
+                kembalikan k
+            }
+        }
+    }
+    selagi benar {
+        k = acak_bulat(0, 6)
+        jika dasar(p, k) >= 0 {
+            kembalikan k
+        }
+    }
+}
+fungsi ronde(lawan, level) {
+    p = []
+    untuk i dalam rentang(6) {
+        tambah(p, [" "] * 7)
+    }
+    t = "X"
+    langkah = 0
+    selagi langkah < 42 {
+        tampil(p)
+        jika t == "O" dan lawan == 1 {
+            henti(0.5)
+            k = komputer(p, level)
+        } selain {
+            n = tanya("Pemain " + t + ", kolom: ", 1, 7)
+            jika n == kosong {
+                kembalikan 0
+            }
+            k = n - 1
+        }
+        b = dasar(p, k)
+        jika b == -1 {
+            lanjut
+        }
+        # animasi bidak jatuh
+        untuk y dalam rentang(b) {
+            p[y][k] = t
+            tampil(p)
+            henti(0.07)
+            p[y][k] = " "
+        }
+        p[b][k] = t
+        langkah = langkah + 1
+        jika menang(p, t) {
+            tampil(p)
+            bunyi()
+            cetak("PEMAIN " + t + " MENANG!")
+            jika t == "O" dan lawan == 1 {
+                kembalikan 0
+            }
+            kembalikan 5000 - langkah * 100
+        }
+        t = "O" jika t == "X" selain "X"
+    }
+    cetak("SERI!")
+    kembalikan 500
+}
+
+fungsi tangga() {
+    total = 0
+    untuk level dalam [1, 2, 3] {
+        input("LAWAN " + ["PEMULA", "PRAJURIT", "BOS"][level - 1] + " - Enter ")
+        hasil = ronde(1, level)
+        jika hasil == 0 {
+            kembalikan total
+        }
+        total = total + hasil * level
+        henti(2)
+    }
+    cetak("SEMUA LAWAN TUMBANG!")
+    kembalikan total
+}
+
+selagi benar {
+    judul("CONNECT FOUR", "connect4")
+    mode = tanya("1) Tangga Bos  2) Dua pemain: ", 1, 2)
+    jika mode == kosong {
+        hentikan
+    }
+    tamat("connect4", tangga() jika mode == 1 selain ronde(2, 0))
+    jika tidak main_lagi() {
+        hentikan
+    }
+}

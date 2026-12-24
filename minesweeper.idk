@@ -1,0 +1,159 @@
+# Minesweeper: bendera, timer, 3 tingkat
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+fungsi sekitar(b, k) {
+    hasil = []
+    untuk i dalam [-1, 0, 1] {
+        untuk j dalam [-1, 0, 1] {
+            x = b + i
+            y = k + j
+            jika x >= 0 dan x < 8 dan y >= 0 dan y < 8 {
+                tambah(hasil, x * 8 + y)
+            }
+        }
+    }
+    kembalikan hasil
+}
+fungsi hitung(bom, i) {
+    n = 0
+    untuk t dalam sekitar(i // 8, i % 8) {
+        jika bom[t] {
+            n = n + 1
+        }
+    }
+    kembalikan n
+}
+fungsi tampil(bom, st, lihat) {
+    cetak("    1 2 3 4 5 6 7 8")
+    untuk b dalam rentang(8) {
+        teks = " " + ke_teks(b + 1) + "  "
+        untuk k dalam rentang(8) {
+            i = b * 8 + k
+            jika st[i] == 3 atau (lihat dan bom[i]) {
+                teks = teks + warna("1;31", "*") + " "
+            } jika_lain st[i] == 1 {
+                n = hitung(bom, i)
+                teks = teks + ("  " jika n == 0 selain warna("1;36", ke_teks(n)) + " ")
+            } jika_lain st[i] == 2 {
+                teks = teks + warna("1;33", "F") + " "
+            } selain {
+                teks = teks + "■ "
+            }
+        }
+        cetak(teks)
+    }
+}
+# Mengembalikan [skor, sisa nyawa, sisa pemindai, lolos].
+fungsi ronde(level, nyawa, pindai) {
+    jml = min(7 + level, 24)
+    bom = [salah] * 64
+    st = [0] * 64
+    pertama = benar
+    buka = 0
+    mulai = waktu()
+    selagi buka < 64 - jml {
+        bersih()
+        tanda = 0
+        untuk v dalam st {
+            jika v >= 2 {
+                tanda = tanda + 1
+            }
+        }
+        papan_info("LV " + ke_teks(level) + "  NYAWA " + ke_teks(nyawa) + "  PINDAI " + ke_teks(pindai) + "  BOM " + ke_teks(jml - tanda) + "  WAKTU " + ke_teks(lantai(waktu() - mulai)) + "s")
+        tampil(bom, st, salah)
+        aksi = tanya("1) Buka 2) Bendera 3) Pindai: ", 1, 3)
+        jika aksi == kosong {
+            kembalikan [buka * 10, 0, 0, salah]
+        }
+        b = tanya("Baris: ", 1, 8)
+        k = tanya("Kolom: ", 1, 8)
+        jika b == kosong atau k == kosong {
+            kembalikan [buka * 10, 0, 0, salah]
+        }
+        i = (b - 1) * 8 + k - 1
+        jika aksi == 2 {
+            jika st[i] != 1 dan st[i] != 3 {
+                st[i] = 0 jika st[i] == 2 selain 2
+            }
+            lanjut
+        }
+        jika st[i] == 1 atau st[i] == 3 atau (aksi == 1 dan st[i] == 2) {
+            lanjut
+        }
+        jika pertama {
+            terpasang = 0
+            selagi terpasang < jml {
+                r = acak_bulat(0, 63)
+                jika r != i dan tidak bom[r] {
+                    bom[r] = benar
+                    terpasang = terpasang + 1
+                }
+            }
+            pertama = salah
+        }
+        jika aksi == 3 {
+            jika pindai == 0 {
+                lanjut
+            }
+            pindai = pindai - 1
+            jika bom[i] {
+                st[i] = 3
+                lanjut
+            }
+        }
+        jika bom[i] {
+            nyawa = nyawa - 1
+            st[i] = 3
+            bunyi()
+            jika nyawa > 0 {
+                cetak("BOOM! Nyawa berkurang.")
+                henti(1.5)
+                lanjut
+            }
+            bersih()
+            tampil(bom, st, benar)
+            kembalikan [buka * 10, 0, pindai, salah]
+        }
+        antre = [i]
+        selagi panjang(antre) > 0 {
+            x = hapus(antre)
+            jika st[x] == 1 {
+                lanjut
+            }
+            st[x] = 1
+            buka = buka + 1
+            jika hitung(bom, x) == 0 {
+                untuk t dalam sekitar(x // 8, x % 8) {
+                    tambah(antre, t)
+                }
+            }
+        }
+    }
+    bersih()
+    tampil(bom, st, benar)
+    cetak("LADANG AMAN! LEVEL NAIK!")
+    henti(2)
+    kembalikan [jml * 100 + max(0, 2000 - lantai(waktu() - mulai) * 5), nyawa, pindai + 1, benar]
+}
+
+selagi benar {
+    judul("MINESWEEPER", "minesweeper")
+    level = 1
+    skor = 0
+    nyawa = 3
+    pindai = 2
+    lolos = benar
+    selagi lolos {
+        h = ronde(level, nyawa, pindai)
+        skor = skor + h[0]
+        nyawa = h[1]
+        pindai = h[2]
+        lolos = h[3]
+        level = level + 1
+    }
+    tamat("minesweeper", skor)
+    jika tidak main_lagi() {
+        hentikan
+    }
+}

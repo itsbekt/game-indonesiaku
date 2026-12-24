@@ -1,0 +1,102 @@
+# Puzzle geser: 2 stage
+# Diadaptasi dari Free Python Games (Grant Jenks, Apache 2.0).
+impor "retro.idk"
+
+fungsi cari(p, v) {
+    untuk i dalam rentang(panjang(p)) {
+        jika p[i] == v {
+            kembalikan i
+        }
+    }
+}
+fungsi dekat(a, b, s) {
+    kembalikan abs(a // s - b // s) + abs(a % s - b % s) == 1
+}
+fungsi tampil(p, s, info) {
+    bersih()
+    papan_info(info)
+    untuk b dalam rentang(s) {
+        teks = ""
+        untuk k dalam rentang(s) {
+            n = p[b * s + k]
+            jika n == 0 {
+                teks = teks + "      "
+            } selain {
+                isi = ke_teks(n)
+                jika n < 10 {
+                    isi = " " + ke_teks(n)
+                }
+                kode = "1;30;42" jika n == b * s + k + 1 selain "1;30;47"
+                teks = teks + warna(kode, " " + isi + " ") + "  "
+            }
+        }
+        cetak(teks)
+        cetak("")
+    }
+}
+fungsi stage(s, nomor, skor, kacau, batas) {
+    p = []
+    untuk i dalam rentang(1, s * s) {
+        tambah(p, i)
+    }
+    tambah(p, 0)
+    target = daftar(p)
+    e = s * s - 1
+    selagi p == target {
+        n = 0
+        sebelum = -1
+        selagi n < kacau {
+            t = acak_bulat(0, s * s - 1)
+            jika t != sebelum dan dekat(e, t, s) {
+                p[e] = p[t]
+                p[t] = 0
+                sebelum = e
+                e = t
+                n = n + 1
+            }
+        }
+    }
+    mulai = waktu()
+    gerak = 0
+    selagi p != target {
+        jika gerak == batas {
+            cetak("LANGKAH HABIS!")
+            kembalikan -1
+        }
+        tampil(p, s, "STAGE " + ke_teks(nomor) + "  SISA " + ke_teks(batas - gerak) + "  SKOR " + ke_teks(skor))
+        v = tanya("Geser angka: ", 1, s * s - 1)
+        jika v == kosong {
+            kembalikan -1
+        }
+        a = cari(p, v)
+        e = cari(p, 0)
+        jika dekat(a, e, s) {
+            p[e] = v
+            p[a] = 0
+            gerak = gerak + 1
+        }
+    }
+    tampil(p, s, "STAGE BERES!")
+    bunyi()
+    henti(2)
+    kembalikan max(500, s * 2000 - gerak * 10 - lantai(waktu() - mulai) * 5)
+}
+
+selagi benar {
+    judul("PUZZLE GESER", "tiles")
+    skor = 0
+    nomor = 0
+    # [ukuran, tingkat acak, batas langkah]
+    untuk c dalam [[3, 12, 40], [3, 40, 80], [4, 30, 90], [4, 60, 160], [4, 150, 300]] {
+        nomor = nomor + 1
+        nilai = stage(c[0], nomor, skor, c[1], c[2])
+        jika nilai < 0 {
+            hentikan
+        }
+        skor = skor + nilai
+    }
+    tamat("tiles", skor)
+    jika tidak main_lagi() {
+        hentikan
+    }
+}
