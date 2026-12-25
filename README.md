@@ -72,6 +72,16 @@ http://127.0.0.1:8080 (Windows: jalankan `indk.exe server.idk` dari folder
 suara (WAV dibuat di memori), dan tampilan HTML yang dirender server
 (tanpa JavaScript di browser).
 
+## ULAR — Arcade dalam Bahasa Naskah 🐍
+
+Game ular-ularan (Snake) rasa arcade 90-an yang viral: piksel jadul, suara
+**chiptune**, partikel, getar layar, **mode attract** (AI main sendiri), dan
+papan rekor. **Otak permainannya ditulis dalam Bahasa Naskah** (sintaks Bahasa
+Indonesia) lalu ditranspilasi ke JavaScript; grafis/suaranya mesin JavaScript.
+
+Buka **`ular/ular.html`** di peramban — satu file mandiri, tanpa build.
+Detail dan cara main ada di `ular/README.md`.
+
 ## Kredit dan lisensi
 
 Diadaptasi dari [Free Python Games](https://github.com/grantjenks/free-python-games)

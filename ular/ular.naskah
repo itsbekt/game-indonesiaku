@@ -1,0 +1,158 @@
+// ============================================================
+//  ULAR — OTAK PERMAINAN (logika murni, tanpa grafis).
+//  Ditulis dalam Bahasa Naskah, ditranspilasi ke JavaScript
+//  oleh naskahc. Grafis, suara, dan kontrol ada di mesin.js.
+//
+//  Ular = daftar [x, y]; kepala di indeks 0. Papan lebar x tinggi.
+// ============================================================
+
+// --- Ukuran papan ---
+misal lebar = 21
+misal tinggi = 21
+
+// --- Keadaan permainan ---
+misal badan = [[10, 10], [9, 10], [8, 10]]
+misal arah = [1, 0]
+misal antrian = []
+misal makanan = [15, 10]
+misal skor = 0
+misal level = 1
+misal jumlahMakan = 0
+misal hidup = benar
+misal tik = 0
+
+// --- Bantuan ---
+fungsi acak(batas) {
+  hasilkan Math.floor(Math.random() * batas)
+}
+
+// Cari sel kosong secara acak untuk makanan baru.
+fungsi tempatMakanan() {
+  jika badan.panjang >= lebar * tinggi {
+    hasilkan [-1, -1]
+  }
+  misal kandidat = [0, 0]
+  misal percobaan = 0
+  ulang {
+    kandidat = [acak(lebar), acak(tinggi)]
+    misal bentrok = salah
+    untuk setiap seg dalam badan {
+      jika seg[0] adalah kandidat[0] dan seg[1] adalah kandidat[1] {
+        bentrok = benar
+        berhenti
+      }
+    }
+    jika bentrok salah {
+      berhenti
+    }
+    percobaan = percobaan + 1
+    jika percobaan > 400 {
+      berhenti
+    }
+  }
+  hasilkan kandidat
+}
+
+// Mulai (atau ulang) permainan.
+fungsi mulai() {
+  lebar = 21
+  tinggi = 21
+  badan = [[10, 10], [9, 10], [8, 10]]
+  arah = [1, 0]
+  antrian = []
+  skor = 0
+  level = 1
+  jumlahMakan = 0
+  hidup = benar
+  tik = 0
+  makanan = tempatMakanan()
+}
+
+// Terima arah dari pemain/pengemudi. (dx, dy) dalam {-1, 0, 1}.
+// Menolak arah berlawanan dan mengisi antrean maksimal 3.
+fungsi tentukanArah(dx, dy) {
+  misal terakhir = arah
+  jika antrian.panjang > 0 {
+    terakhir = antrian[antrian.panjang - 1]
+  }
+  misal sama = dx adalah terakhir[0] dan dy adalah terakhir[1]
+  misal membalik = (dx + terakhir[0]) adalah 0 dan (dy + terakhir[1]) adalah 0
+  jika sama adalah salah dan membalik adalah salah dan antrian.panjang < 3 {
+    antrian.tambah([dx, dy])
+  }
+}
+
+// Satu langkah simulasi: gerak, tabrakan, makan, level.
+fungsi langkah() {
+  // Terapkan satu arah dari antrean
+  jika antrian.panjang > 0 {
+    arah = antrian[0]
+    misal sisa = []
+    untuk k dari 1 sampai antrian.panjang - 1 {
+      sisa.tambah(antrian[k])
+    }
+    antrian = sisa
+  }
+  tik = tik + 1
+
+  // Kepala baru
+  misal kepala = badan[0]
+  misal nx = kepala[0] + arah[0]
+  misal ny = kepala[1] + arah[1]
+
+  // Nabrak dinding
+  jika nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi {
+    hidup = salah
+    hasilkan
+  }
+
+  // Makan? (tentukan sebelum tabrakan: ekor pindah kecuali sedang makan)
+  misal makan = nx adalah makanan[0] dan ny adalah makanan[1]
+
+  // Nabrak badan sendiri (ekor di luar pemeriksaan jika tidak makan)
+  misal batas = badan.panjang
+  jika makan salah {
+    batas = batas - 1
+  }
+  untuk i dari 0 sampai batas - 1 {
+    jika badan[i][0] adalah nx dan badan[i][1] adalah ny {
+      hidup = salah
+      hasilkan
+    }
+  }
+
+  // Geser ular: kepala baru + badan lama (tanpa ekor jika tidak makan)
+  misal baru = [[nx, ny]]
+  untuk i dari 0 sampai batas - 1 {
+    baru.tambah(badan[i])
+  }
+  badan = baru
+
+  // Makan: skor, hitungan, level, makanan baru
+  jika makan {
+    skor = skor + 10
+    jumlahMakan = jumlahMakan + 1
+    jika jumlahMakan % 5 adalah 0 {
+      level = level + 1
+    }
+    makanan = tempatMakanan()
+  }
+}
+
+// Keadaan untuk renderer (dibaca mesin.js tiap frame).
+fungsi keadaan() {
+  hasilkan {
+    badan: badan,
+    makanan: makanan,
+    skor: skor,
+    level: level,
+    hidup: hidup,
+    lebar: lebar,
+    tinggi: tinggi,
+    arah: arah,
+    tik: tik
+  }
+}
+
+// Inisialisasi saat program dimuat.
+mulai()
