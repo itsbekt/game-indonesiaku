@@ -19,7 +19,12 @@ Papan 5 besar (SQLite), mode Gravitasi (Tic Tac Toe), Tangga Bos (Connect 4),
 5 stage berbatas langkah (Puzzle), level tanpa akhir dengan nyawa dan pemindai
 (Minesweeper), kartu jebakan (Memory), puzzle koloni (Life).
 
-## Menjalankan (Linux)
+## Menjalankan
+
+Game-game ini butuh interpreter [Indonesiaku](https://github.com/teguh02/Indonesiaku-Lang).
+Pilih langkah sesuai sistem operasi Anda; jalankan dari folder repo ini.
+
+### Linux
 
 ```bash
 sudo apt install git build-essential
@@ -28,12 +33,42 @@ make -C Indonesiaku-Lang
 ./main.sh
 ```
 
-Jalankan perintah di atas dari folder repo ini.
+Distro lain: ganti `apt` dengan `dnf`, `pacman`, atau `zypper`.
+
+### macOS
+
+```bash
+xcode-select --install
+git clone https://github.com/teguh02/Indonesiaku-Lang
+make -C Indonesiaku-Lang
+./main.sh
+```
+
+### Windows
+
+Tanpa build — pakai paket siap pasang dari
+[halaman rilis](https://github.com/teguh02/Indonesiaku-Lang/releases/latest):
+
+1. Pasang `Indonesiaku-Setup-<versi>.exe`, atau ekstrak `indk-windows.zip`
+2. Buka PowerShell di folder game ini, lalu mainkan langsung:
+
+```powershell
+indk.exe tictactoe.idk
+```
+
+Ganti nama filenya sesuai game yang dimau (`connect4.idk`, `tiles.idk`, dll.).
+Bila `indk.exe` tidak dikenal, pakai lokasi lengkap pemasangan, mis.
+`C:\Program Files\Indonesiaku\indk.exe`. Mau build dari sumber? Pasang
+MinGW-w64 (gcc + make) lalu `make -C Indonesiaku-Lang` menghasilkan `indk.exe`.
+
+Menu `main.sh` adalah skrip bash — di Windows jalankan lewat Git Bash:
+`INDK=/lokasi/indk.exe bash main.sh`.
 
 ## Ladang Ranjau Arcade (browser)
 
 Setelah langkah di atas, jalankan `./arcade/jalankan.sh` lalu buka
-http://127.0.0.1:8080. Semuanya ada di `server.idk`: aturan game, mesin koin,
+http://127.0.0.1:8080 (Windows: jalankan `indk.exe server.idk` dari folder
+`arcade`). Semuanya ada di `server.idk`: aturan game, mesin koin,
 suara (WAV dibuat di memori), dan tampilan HTML yang dirender server
 (tanpa JavaScript di browser).
 
