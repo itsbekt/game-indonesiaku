@@ -966,6 +966,9 @@ function mulaiBaru() {
     if (kedip()) teks("TEKAN ENTER / ketuk", cx, cy + 46, 17, "#fff", "center", 8);
     teks("Rekor: " + kemajuan.rekor + "   Level terbuka: " + kemajuan.levelTerbuka, cx, cy + 84, 12, "#9aa7b8", "center");
     teks("otak permainan: Bahasa Naskah", cx, cy + 112, 11, "#5d6b7d", "center");
+    const byy = H - 30;
+    ctx.fillStyle = "rgba(63,224,208,0.14)"; kotak(W / 2 - 96, byy - 15, 192, 30, 8); ctx.fill();
+    teks("❓ CARA BERMAIN   (H)", W / 2, byy, 14, "#3FE0D0", "center", 6);
   }
   const GRID_K = 16, GRID_S = 30, GRID_X = 6, GRID_Y = 78;
   function gambarPilihLevel() {
@@ -1025,7 +1028,8 @@ function mulaiBaru() {
     backdrop(0.6);
     const cx = W / 2, cy = HUD + TGI * SEL / 2;
     teks("JEDA", cx, cy - 30, 50, "#3FE0D0", "center", 20);
-    if (kedip()) teks("P: lanjut   R: ulang   L: level   Q: kulit", cx, cy + 30, 14, "#fff", "center");
+    if (kedip()) teks("P: lanjut  R: ulang  L: level  Q: kulit  H: bantuan", cx, cy + 30, 12, "#fff", "center");
+    teks("❓ ketuk bawah untuk bantuan", cx, H - 20, 12, "#3FE0D0", "center");
   }
   function gambarSelesai() {
     const h = hasil || { level: 1, skor: 0, skinsBaru: [] };
@@ -1052,12 +1056,46 @@ function mulaiBaru() {
     teks("Rekor: " + kemajuan.rekor, cx, cy + 22, 15, "#FF4FD8", "center");
     if (kedip()) teks("ENTER: coba lagi   ·   L: pilih level", cx, cy + 70, 14, "#fff", "center", 6);
   }
+  function gambarBantuan() {
+    ctx.fillStyle = "#0a0a14"; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, kiri = 26;
+    teks("CARA BERMAIN", cx, 28, 25, "#9BFF57", "center", 12);
+    let y = 60;
+    const judul = (t) => { teks(t, kiri, y, 15, "#FFD23F", "left", 5); y += 21; };
+    const bar = (t) => { teks(t, kiri + 8, y, 12, "#cfd8e3", "left"); y += 17; };
+    judul("KONTROL");
+    bar("Panah / WASD  : belok");
+    bar("Enter / Spasi / ketuk : konfirmasi");
+    bar("P atau Esc : jeda     M : musik");
+    y += 7;
+    judul("TUJUAN");
+    bar("Level biasa: makan buah sampai target.");
+    bar("Level BOS (tiap 8): makan isi meter,");
+    bar("lalu SENTUH bos untuk menyerang!");
+    y += 7;
+    judul("POWER-UP");
+    const pu = [["L", "Lambat", "#4FC3F7"], ["C", "Cepat", "#FF9800"], ["H", "Hantu: tembus rintangan", "#E0E0E0"], ["x2", "Skor x2", "#FFD23F"], ["S", "Kecil (cekel)", "#69F0AE"], ["O", "Perisai: selamat 1x", "#3FE0D0"], ["B", "Bom: Serang bos", "#FF5252"]];
+    for (let i = 0; i < pu.length; i++) {
+      const bx = kiri + 8, by = y;
+      ctx.fillStyle = pu[i][2]; kotak(bx, by - 8, 17, 17, 4); ctx.fill();
+      teks(pu[i][0], bx + 8.5, by + 1, 11, "#08080f", "center");
+      teks(pu[i][1], bx + 26, by + 1, 12, "#cfd8e3", "left");
+      y += 21;
+    }
+    y += 5;
+    judul("KULIT & PROGRES");
+    bar("Selesaikan level untuk buka 12 kulit (menu: S).");
+    bar("Makin tinggi level, makin kuat & beda gaya main.");
+    bar("Rintangan & bos makin susah di level atas.");
+    if (kedip()) teks("ketuk / Esc / Enter untuk kembali", cx, H - 20, 13, "#fff", "center", 6);
+  }
   function gambar() {
     const s = keadaan();
     ctx.fillStyle = "#05050c"; ctx.fillRect(0, 0, W, H);
     if (layar === "judul") { gambarJudul(); return; }
     if (layar === "pilihLevel") { gambarPilihLevel(); return; }
     if (layar === "pilihSkin") { gambarPilihSkin(); return; }
+    if (layar === "bantuan") { gambarBantuan(); return; }
     gambarHUD(s); gambarPapan(s);
     if (layar === "jeda") gambarJeda();
     else if (layar === "selesai") gambarSelesai();
@@ -1080,12 +1118,14 @@ function mulaiBaru() {
       else if (k === "r" || k === "R") mulaiLevelMain(keadaan().level);
       else if (k === "l" || k === "L") { layar = "pilihLevel"; }
       else if (k === "q" || k === "Q") { layar = "pilihSkin"; layarKembali = "pilihLevel"; }
+      else if (k === "h" || k === "H") { layarKembali = "jeda"; layar = "bantuan"; }
       else if (k === "Escape") layar = "main";
       return;
     }
     if (layar === "judul") {
       if (k === "Enter" || k === " ") { fx.pilih(); layar = "pilihLevel"; }
       else if (k === "s" || k === "S") { layarKembali = "judul"; layar = "pilihSkin"; }
+      else if (k === "h" || k === "H" || k === "?") { layarKembali = "judul"; layar = "bantuan"; }
       return;
     }
     if (layar === "pilihLevel") {
@@ -1117,6 +1157,10 @@ function mulaiBaru() {
       else if (k === "l" || k === "L") layar = "pilihLevel";
       return;
     }
+    if (layar === "bantuan") {
+      if (k === "Escape" || k === "Enter" || k === " " || k === "Backspace") layar = layarKembali;
+      return;
+    }
   }, { passive: false });
 
   // Klik / sentuh (hit-test layar)
@@ -1129,7 +1173,7 @@ function mulaiBaru() {
   function klik(ev) {
     mulaiAudio();
     const [x, y] = koordinat(ev);
-    if (layar === "judul") { fx.pilih(); layar = "pilihLevel"; return; }
+    if (layar === "judul") { if (y > H - 44) { layarKembali = "judul"; layar = "bantuan"; } else { fx.pilih(); layar = "pilihLevel"; } return; }
     if (layar === "pilihLevel") {
       if (y >= GRID_Y) {
         const col = Math.floor((x - GRID_X) / GRID_S), row = Math.floor((y - GRID_Y) / GRID_S);
@@ -1152,9 +1196,10 @@ function mulaiBaru() {
       }
       return;
     }
-    if (layar === "jeda") { layar = "main"; akum = 0; return; }
+    if (layar === "jeda") { if (y > H - 44) { layarKembali = "jeda"; layar = "bantuan"; } else { layar = "main"; akum = 0; } return; }
     if (layar === "selesai") { if (hasil.level >= 256) layar = "pilihLevel"; else mulaiLevelMain(hasil.level + 1); return; }
     if (layar === "tamat") { mulaiLevelMain(hasil.level); return; }
+    if (layar === "bantuan") { layar = layarKembali; return; }
   }
   kanvas.addEventListener("mousedown", klik);
   let sentuhX = 0, sentuhY = 0;
