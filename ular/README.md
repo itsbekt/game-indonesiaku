@@ -20,6 +20,7 @@ peramban (localStorage).
 | Panah atau `WASD` | Belok |
 | `P` / `Esc` | Jeda |
 | `M` | Musik hidup/mati |
+| `H` / `?` | Cara bermain (bantuan) |
 | Di HP: *swipe* | Belok · ketuk = konfirmasi |
 
 **Alur:** Judul → **Pilih Level** (peta 256 kotak; 🔒 terkunci, ✓ selesai, ★ bos)
