@@ -315,6 +315,22 @@ function gerakBos() {
     }
   }
 }
+function waktuTiket() {
+  let masih = [];
+  for (let d of dayaAktif) {
+    let s = d[1] - 1;
+    if (s > 0) {
+      masih.push([d[0], s]);
+    }
+  }
+  dayaAktif = masih;
+  if (powerupPeta !== null) {
+    powerupPeta[3] = powerupPeta[3] - 1;
+    if (powerupPeta[3] <= 0) {
+      powerupPeta = null;
+    }
+  }
+}
 function langkah() {
   if (selesai || hidup === false) {
     return;
@@ -330,8 +346,9 @@ function langkah() {
   let kepala = badan[0];
   let nx = __tambah(kepala[0], arah[0]);
   let ny = __tambah(kepala[1], arah[1]);
-  let kenaDinding = nx < 0 || nx >= lebar || ny < 0 || ny >= tinggi;
-  if (kenaDinding && adaDaya("hantu")) {
+  let hantu = adaDaya("hantu");
+  let diLuar = nx < 0 || nx >= lebar || ny < 0 || ny >= tinggi;
+  if (diLuar && hantu) {
     if (nx < 0) {
       nx = lebar - 1;
     }
@@ -344,15 +361,7 @@ function langkah() {
     if (ny >= tinggi) {
       ny = 0;
     }
-    kenaDinding = false;
-  }
-  if (kenaDinding) {
-    if (perisaiAktif > 0) {
-      perisaiAktif = perisaiAktif - 1;
-    } else {
-      hidup = false;
-      return;
-    }
+    diLuar = false;
   }
   let makan = nx === makanan[0] && ny === makanan[1];
   let batas = badan.length;
@@ -365,37 +374,48 @@ function langkah() {
       kenaDiri = true;
     }
   }
-  if (kenaDiri && adaDaya("hantu")) {
+  if (kenaDiri && hantu) {
     kenaDiri = false;
   }
-  if (kenaDiri) {
+  let kenaDinding = false;
+  if (diLuar === false && peta[ny][nx] === 1 && hantu === false) {
+    kenaDinding = true;
+  }
+  let serangBos = false;
+  let kenaBos = false;
+  if (bos !== null && bos.x === nx && bos.y === ny) {
+    if (siap) {
+      serangBos = true;
+    } else {
+      kenaBos = true;
+    }
+  }
+  let fatal = diLuar || kenaDinding || kenaDiri || kenaBos;
+  let batal = false;
+  if (fatal) {
     if (perisaiAktif > 0) {
       perisaiAktif = perisaiAktif - 1;
-      kenaDiri = false;
+      batal = true;
     } else {
       hidup = false;
       return;
     }
   }
-  if (bos !== null) {
-    let kenaBos = bos.x === nx && bos.y === ny;
-    if (kenaBos) {
-      if (siap) {
-        bos.hp = bos.hp - 1;
-        meter = 0;
-        siap = false;
-        if (bos.hp <= 0) {
-          selesai = true;
-          return;
-        }
-      } else {
-        if (perisaiAktif > 0) {
-          perisaiAktif = perisaiAktif - 1;
-        } else {
-          hidup = false;
-          return;
-        }
-      }
+  if (batal) {
+    waktuTiket();
+    return;
+  }
+  if (serangBos) {
+    bos.hp = bos.hp - 1;
+    meter = 0;
+    siap = false;
+    if (bos.hp <= 0) {
+      selesai = true;
+      return;
+    } else {
+      let posBos = tempatKosong();
+      bos.x = posBos[0];
+      bos.y = posBos[1];
     }
   }
   if (powerupPeta !== null) {
@@ -453,21 +473,8 @@ function langkah() {
     }
     makanan = tempatKosong();
   }
-  let masih = [];
-  for (let d of dayaAktif) {
-    let s = d[1] - 1;
-    if (s > 0) {
-      masih.push([d[0], s]);
-    }
-  }
-  dayaAktif = masih;
-  if (powerupPeta !== null) {
-    powerupPeta[3] = powerupPeta[3] - 1;
-    if (powerupPeta[3] <= 0) {
-      powerupPeta = null;
-    }
-  }
-  if (bos !== null && selesai === false) {
+  waktuTiket();
+  if (bos !== null && selesai === false && serangBos === false) {
     gerakBos();
     let kepala2 = badan[0];
     if (bos.x === kepala2[0] && bos.y === kepala2[1]) {

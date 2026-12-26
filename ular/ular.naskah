@@ -383,6 +383,24 @@ fungsi gerakBos() {
   }
 }
 
+// --- Hitung mundur waktu power-up (daya aktif & power-up di peta) ---
+fungsi waktuTiket() {
+  misal masih = []
+  untuk setiap d dalam dayaAktif {
+    misal s = d[1] - 1
+    jika s > 0 {
+      masih.tambah([d[0], s])
+    }
+  }
+  dayaAktif = masih
+  jika powerupPeta bukan kosong {
+    powerupPeta[3] = powerupPeta[3] - 1
+    jika powerupPeta[3] <= 0 {
+      powerupPeta = kosong
+    }
+  }
+}
+
 // --- Satu langkah simulasi ---
 fungsi langkah() {
   jika selesai atau hidup adalah salah {
@@ -402,39 +420,21 @@ fungsi langkah() {
   misal nx = kepala[0] + arah[0]
   misal ny = kepala[1] + arah[1]
 
-  // --- tabrak dinding ---
-  misal kenaDinding = nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi
-  jika kenaDinding dan adaDaya("hantu") {
-    // tembus dinding: bungkus ke sisi lain
-    jika nx < 0 {
-      nx = lebar - 1
-    }
-    jika nx >= lebar {
-      nx = 0
-    }
-    jika ny < 0 {
-      ny = tinggi - 1
-    }
-    jika ny >= tinggi {
-      ny = 0
-    }
-    kenaDinding = salah
+  // --- tepi papan (hantu: melingkar ke sisi lain) ---
+  misal hantu = adaDaya("hantu")
+  misal diLuar = nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi
+  jika diLuar dan hantu {
+    jika nx < 0 { nx = lebar - 1 }
+    jika nx >= lebar { nx = 0 }
+    jika ny < 0 { ny = tinggi - 1 }
+    jika ny >= tinggi { ny = 0 }
+    diLuar = salah
   }
 
-  // --- tabrak dinding (walafiat) ---
-  jika kenaDinding {
-    jika perisaiAktif > 0 {
-      perisaiAktif = perisaiAktif - 1
-    } lain {
-      hidup = salah
-      hasilkan
-    }
-  }
-
-  // --- makan? ---
+  // --- makan? (makanan tak pernah di dinding) ---
   misal makan = nx adalah makanan[0] dan ny adalah makanan[1]
 
-  // --- tabrak badan sendiri (ekor pindah jika tidak makan) ---
+  // --- jangkauan tabrak badan sendiri (ekor pindah jika tidak makan) ---
   misal batas = badan.panjang
   jika makan salah {
     batas = batas - 1
@@ -445,40 +445,56 @@ fungsi langkah() {
       kenaDiri = benar
     }
   }
-  jika kenaDiri dan adaDaya("hantu") {
+  jika kenaDiri dan hantu {
     kenaDiri = salah
   }
-  jika kenaDiri {
+
+  // --- dinding DALAM peta (hantu: tembus) ---
+  misal kenaDinding = salah
+  jika diLuar adalah salah dan peta[ny][nx] adalah 1 dan hantu adalah salah {
+    kenaDinding = benar
+  }
+
+  // --- bos: serang jika siap, jika tidak fatal ---
+  misal serangBos = salah
+  misal kenaBos = salah
+  jika bos bukan kosong dan bos.x adalah nx dan bos.y adalah ny {
+    jika siap {
+      serangBos = benar
+    } lain {
+      kenaBos = benar
+    }
+  }
+
+  // --- ada tabrakan fatal? perisai menahan (diam) atau mati ---
+  misal fatal = diLuar atau kenaDinding atau kenaDiri atau kenaBos
+  misal batal = salah
+  jika fatal {
     jika perisaiAktif > 0 {
       perisaiAktif = perisaiAktif - 1
-      kenaDiri = salah
+      batal = benar
     } lain {
       hidup = salah
       hasilkan
     }
   }
+  jika batal {
+    waktuTiket()
+    hasilkan
+  }
 
-  // --- tabrak bos ---
-  jika bos bukan kosong {
-    misal kenaBos = bos.x adalah nx dan bos.y adalah ny
-    jika kenaBos {
-      jika siap {
-        // serang!
-        bos.hp = bos.hp - 1
-        meter = 0
-        siap = salah
-        jika bos.hp <= 0 {
-          selesai = benar
-          hasilkan
-        }
-      } lain {
-        jika perisaiAktif > 0 {
-          perisaiAktif = perisaiAktif - 1
-        } lain {
-          hidup = salah
-          hasilkan
-        }
-      }
+  // --- serang bos: damage + reposition (hindari tumpang tindih) ---
+  jika serangBos {
+    bos.hp = bos.hp - 1
+    meter = 0
+    siap = salah
+    jika bos.hp <= 0 {
+      selesai = benar
+      hasilkan
+    } lain {
+      misal posBos = tempatKosong()
+      bos.x = posBos[0]
+      bos.y = posBos[1]
     }
   }
 
@@ -536,24 +552,11 @@ fungsi langkah() {
     makanan = tempatKosong()
   }
 
-  // --- hitung mundur daya aktif & power-up di peta ---
-  misal masih = []
-  untuk setiap d dalam dayaAktif {
-    misal s = d[1] - 1
-    jika s > 0 {
-      masih.tambah([d[0], s])
-    }
-  }
-  dayaAktif = masih
-  jika powerupPeta bukan kosong {
-    powerupPeta[3] = powerupPeta[3] - 1
-    jika powerupPeta[3] <= 0 {
-      powerupPeta = kosong
-    }
-  }
+  // --- hitung mundur waktu power-up ---
+  waktuTiket()
 
-  // --- bos bergerak & menangkap ular ---
-  jika bos bukan kosong dan selesai adalah salah {
+  // --- bos bergerak & menangkap ular (kecuali baru menyerang sekarang) ---
+  jika bos bukan kosong dan selesai adalah salah dan serangBos adalah salah {
     gerakBos()
     misal kepala2 = badan[0]
     jika bos.x adalah kepala2[0] dan bos.y adalah kepala2[1] {
