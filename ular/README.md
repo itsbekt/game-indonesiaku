@@ -1,84 +1,100 @@
-# ULAR — Arcade dalam Bahasa Naskah 🐍
+# ULAR — Arcade 256 Level dalam Bahasa Naskah 🐍
 
-Game ular-ularan (Snake) dengan rasa arcade tahun 90-an yang viral: piksel
-jadul, suara **chiptune** (Web Audio), partikel, getar layar, **mode attract**
-(AI main sendiri di layar judul), dan papan rekor.
+Game ular-ularan (Snake) rasa arcade 90-an yang viral — tapi kali ini versi besar:
+**256 level**, **32 bos**, **power-up**, **12 kulit ular** (gaya main beda), map
+prosedural unik per level, mode attract (AI main sendiri), chiptune, partikel,
+getar layar, dan papan rekor.
 
-**Yang bikin beda: OTAK permainannya ditulis dalam Bahasa Naskah** — bahasa
-pemrograman bersintaks Bahasa Indonesia — lalu ditranspilasi ke JavaScript.
+**Otak permainannya ditulis dalam Bahasa Naskah** (sintaks Bahasa Indonesia),
+lalu ditranspilasi ke JavaScript. Grafis/suara/UI = mesin JavaScript.
 
 ## Cara main
 
-Buka **`ular.html`** di peramban apa pun (klik dua kali). Tidak perlu server,
-tidak perlu build, tidak perlu internet — satu file mandiri.
+Buka **`ular.html`** di peramban apa pun (klik dua kali). Satu file mandiri —
+tanpa server, tanpa build, tanpa internet. Progres tersimpan otomatis di
+peramban (localStorage).
 
 | Kontrol | Fungsi |
 |---|---|
-| `Enter` / `Spasi` / ketuk layar | Mulai / main lagi |
+| `Enter` / `Spasi` / ketuk | Mulai / konfirmasi / lanjut |
 | Panah atau `WASD` | Belok |
-| `P` | Jeda |
+| `P` / `Esc` | Jeda |
 | `M` | Musik hidup/mati |
-| Di HP: *swipe* | Belok |
+| Di HP: *swipe* | Belok · ketuk = konfirmasi |
 
-- Makan = skor **+10** dan ular **tumbuh**. Tiap **5** makanan → **level** naik
-  (langkah lebih cepat).
-- Nabrak **dinding** atau **badan sendiri** = permainan tamat.
-- **Rekor** tersimpan otomatis di peramban (localStorage).
+**Alur:** Judul → **Pilih Level** (peta 256 kotak; 🔒 terkunci, ✓ selesai, ★ bos)
+→ main. Tekan `S` kapan pun di menu untuk **Pilih Kulit**.
+
+## Isi game
+
+- **256 level** — map dibangkitkan prosedural dari nomor level (seeded): selalu
+  berbeda, simetris & adil (area awal bebas), makin tinggi makin rapat
+  rintangannya. 4 wilayah tema: Ladang (1-64), Es (65-128), Neon (129-192),
+  Api (193-255).
+- **Level biasa** — makan `5 + level/6` makanan (maks 22) untuk selesai.
+- **32 BOS** (tiap level kelipatan 8) — bos mengejar ular. Makan mengisi
+  **meter serang**; saat penuh (`SIAP SERANG!`), sentuh bos untuk 1 damage.
+  Bos makin galak tiap kena. HP bos = `3 + level/16` → bos akhir jauh lebih susah.
+- **7 power-up** (muncul acak saat makan):
+  | Ikon | Nama | Efek |
+  |---|---|---|
+  | L (biru) | Lambat | ular melambat, kontrol teliti |
+  | C (oranye) | Cepat | ular melesat (berisiko, seru) |
+  | H (putih) | Hantu | tembus dinding & badan sendiri |
+  | x2 (emas) | Pengali | skor ganda |
+  | S (hijau) | Kecil | badan menyusut 3 segmen |
+  | O (cyan) | Perisai | selamat dari 1 tabrakan fatal |
+  | B (merah) | Bom | (level bos)bos kena 1 damage |
+- **12 kulit ular** — makin tinggi level, makin kuat & gaya main beda:
+
+  | Kulit | Buka | Bonus |
+  |---|---|---|
+  | Klasik | 1 | seimbang |
+  | Emas | 8 | skor +50% |
+  | Es | 16 | lebih pelan, kontrol teliti |
+  | Api | 24 | 1 perisai tiap level |
+  | Bayangan | 32 | bos 20% lebih lambat |
+  | Neon | 40 | power-up 50% lebih lama |
+  | Pelangi | 48 | skor +20% & 1 perisai |
+  | Kosmik | 64 | serangan 2× cepat + perisai |
+  | Zamrud | 88 | lebih cepat, skor +25% |
+  | Retrowave | 120 | skor +30%, power-up +20% |
+  | Berlian | 160 | kuat serba bisa + perisai |
+  | Naga | 224 | TERKUAT: skor & perisai ×2 |
+
+- **Rekor** & progres tersimpan otomatis. Mode **attract** di layar judul
+  (AI memakai otak Naskah yang sama).
 
 ## Arsitektur
 
 | Berkas | Peran |
 |---|---|
-| `ular.naskah` | **OTAK** permainan — logika ular, tabrakan, makan, skor, level. Tulisan **Bahasa Naskah**. |
-| `ular.js` | Hasil **transpilasi** `ular.naskah` ke JavaScript (dibangun dengan `naskahc`). |
-| `runtime.js` | Helper runtime yang dipakai kode hasil transpilasi. |
-| `mesin.js` | **MESIN** presentasi — canvas, suara Web Audio, kontrol, loop, partikel, getar layar (JavaScript). |
-| `bangun.sh` | Menranspilasi `ular.naskah` dan merangkai semuanya jadi `ular.html`. |
+| `ular.naskah` | **OTAK** — 256 level, map prosedural, bos, power-up, kulit, progres. **Bahasa Naskah.** |
+| `ular.js` | Hasil **transpilasi** `ular.naskah` → JavaScript (`naskahc`). |
+| `runtime.js` | Helper runtime kode hasil transpilasi. |
+| `mesin.js` | **MESIN** — canvas, Web Audio, kontrol, menu (pilih level/kulit), efek. JavaScript. |
+| `bangun.sh` | Menranspilasi & merangkai semuanya jadi `ular.html`. |
 | `ular.html` | **Game jadi** — SATU file, langsung dibuka. |
 
-**Kenapa mesin pakai JavaScript?** Bahasa Naskah dirancang aman (*sandboxed*) —
-kode Naskah sengaja tidak boleh menyentuh DOM/canvas/audio. Jadi pembagian yang
-bersih dan jujur:
+**Kenapa mesin pakai JavaScript?** Naskah dirancang aman (*sandboxed*) — kode
+Naskah tak boleh menyentuh DOM/canvas/audio. Jadi pembagian yang jujur:
+**Naskah = aturan main (otak).** **JavaScript = mesin presentasi.** Mesin
+memanggil otak lewat `mulaiLevel(L)`, `langkah()`, `keadaan()`, `tentukanArah()`,
+`pasangSkin(id)`.
 
-> **Naskah = aturan main (otak).**  **JavaScript = mesin presentasi (grafis, suara, kontrol).**
+## Dibangun & diuji
 
-Mesin memanggil otak Naskah lewat empat fungsi: `mulai()`, `langkah()`,
-`keadaan()`, dan `tentukanArah()`.
+`ular.html` sudah jadi — tak perlu build untuk main. Diuji otomatis:
+**62 tes** (31 logika otak + 19 integrasi mesin + 12 progresi), semua lulus —
+map deterministik/adil, selesai level, bos (charge→serang→kalah), power-up,
+bonus kulit, navigasi menu, dan penyimpanan progres.
 
-## Contoh otak permainannya (`ular.naskah`)
-
-```
-fungsi langkah() {
-  misal kepala = badan[0]
-  misal nx = kepala[0] + arah[0]
-  misal ny = kepala[1] + arah[1]
-
-  jika nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi {
-    hidup = salah
-    hasilkan
-  }
-  // ... tabrakan badan, makan, level ...
-}
-```
-
-## Membangun ulang (opsional)
-
-`ular.html` **sudah jadi** — tidak perlu build apa pun untuk main. `ular.js`
-juga ikut dikirim, jadi `./bangun.sh` bisa merangkai ulang `ular.html`
-(misal setelah mengubah `mesin.js`) **tanpa** Rust.
-
-Jika kamu mengubah `ular.naskah` dan ingin menranspilasi ulang:
-
-1. Pasang Rust → https://rustup.rs
-2. Clone kompilator Naskah → `git clone https://github.com/pveyes/naskah`
-3. Gunakan CLI transpiler (`naskahc`, membungkus crate `parser`+`printer`
-   Naskah), lalu:
-   ```bash
-   naskahc ular.naskah > ular.js
-   ./bangun.sh
-   ```
+Membangun ulang dari `ular.naskah` butuh `naskahc` (CLI transpiler Naskah,
+Rust): pasang [Rust](https://rustup.rs), clone [pveyes/naskah](https://github.com/pveyes/naskah),
+lalu `naskahc ular.naskah > ular.js && ./bangun.sh`. (`bangun.sh` juga bisa
+merangkai ulang dari `ular.js` yang ada, tanpa Rust.)
 
 ## Kredit
 
-- **Bahasa Naskah** oleh Fatih Kalifa dan kontributor ([pveyes/naskah](https://github.com/pveyes/naskah)), lisensi MIT.
+- **Bahasa Naskah** oleh Fatih Kalifa & kontributor ([pveyes/naskah](https://github.com/pveyes/naskah)), lisensi MIT.
 - Game ular klasik; ditulis ulang sebagai unjuk kemampuan bahasa pemrograman Indonesia.

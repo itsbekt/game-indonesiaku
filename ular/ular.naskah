@@ -1,75 +1,324 @@
 // ============================================================
-//  ULAR — OTAK PERMAINAN (logika murni, tanpa grafis).
-//  Ditulis dalam Bahasa Naskah, ditranspilasi ke JavaScript
-//  oleh naskahc. Grafis, suara, dan kontrol ada di mesin.js.
+//  ULAR — OTAK PERMAINAN v2 (logika murni, tanpa grafis).
+//  Bahasa Naskah -> ditranspilasi ke JavaScript (naskahc).
+//  Grafis/suara/UI ada di mesin.js.
 //
-//  Ular = daftar [x, y]; kepala di indeks 0. Papan lebar x tinggi.
+//  256 level, map prosedural (seeded, simetris, adil), target
+//  makanan, level BOS (tiap 8), power-up, dan SKIN bermacam
+//  bonus + gaya main (makin tinggi makin kuat).
 // ============================================================
 
-// --- Ukuran papan ---
+// --- Papan ---
 misal lebar = 21
 misal tinggi = 21
 
-// --- Keadaan permainan ---
+// --- Ular ---
 misal badan = [[10, 10], [9, 10], [8, 10]]
 misal arah = [1, 0]
 misal antrian = []
-misal makanan = [15, 10]
-misal skor = 0
-misal level = 1
-misal jumlahMakan = 0
-misal hidup = benar
-misal tik = 0
 
-// --- Bantuan ---
-fungsi acak(batas) {
+// --- Level ---
+misal level = 1
+misal tipeLevel = "biasa"
+misal target = 5
+misal dimakan = 0
+misal selesai = salah
+misal hidup = benar
+misal skor = 0
+misal peta = []
+
+// --- Makanan & power-up ---
+misal makanan = [15, 10]
+misal powerupPeta = kosong
+misal dayaAktif = []
+
+// --- Bos ---
+misal bos = kosong
+misal meter = 0
+misal siap = salah
+misal waktuBos = 0
+
+// --- Skin & parameternya ---
+misal skin = "klasik"
+misal fSkor = 1
+misal fCepat = 1
+misal fIsi = 1
+misal fBos = 1
+misal fDaya = 1
+misal perisaiMulai = 0
+misal perisaiAktif = 0
+
+// --- PRNG berbenih (map deterministik per level) ---
+misal benih = 1
+fungsi resetBenih(s) {
+  benih = s % 4294967296
+  jika benih <= 0 {
+    benih = benih + 4294967296
+  }
+}
+fungsi acak01() {
+  benih = (benih * 1664525 + 1013904223) % 4294967296
+  hasilkan benih / 4294967296
+}
+fungsi acakInt(batas) {
+  hasilkan Math.floor(acak01() * batas)
+}
+fungsi acakMain(batas) {
   hasilkan Math.floor(Math.random() * batas)
 }
 
-// Cari sel kosong secara acak untuk makanan baru.
-fungsi tempatMakanan() {
-  jika badan.panjang >= lebar * tinggi {
-    hasilkan [-1, -1]
+// --- Skin ---
+fungsi pasangSkin(id) {
+  fSkor = 1
+  fCepat = 1
+  fIsi = 1
+  fBos = 1
+  fDaya = 1
+  perisaiMulai = 0
+  skin = id
+  pilih id {
+    saat "emas" {
+      fSkor = 1,5
+    }
+    saat "es" {
+      fCepat = 0,85
+    }
+    saat "api" {
+      perisaiMulai = 1
+    }
+    saat "bayangan" {
+      fBos = 0,8
+    }
+    saat "neon" {
+      fDaya = 1,5
+    }
+    saat "pelangi" {
+      fSkor = 1,2
+      perisaiMulai = 1
+    }
+    saat "kosmik" {
+      fIsi = 2
+      perisaiMulai = 1
+    }
+    saat "zamrud" {
+      fCepat = 1,12
+      fSkor = 1,25
+    }
+    saat "retro" {
+      fSkor = 1,3
+      fDaya = 1,2
+    }
+    saat "berlian" {
+      fSkor = 1,4
+      fDaya = 1,3
+      fBos = 0,85
+      perisaiMulai = 1
+    }
+    saat "naga" {
+      fSkor = 1,6
+      fIsi = 1,5
+      fBos = 0,8
+      perisaiMulai = 2
+    }
+    lain {
+      fSkor = 1
+    }
   }
+}
+
+// --- Map ---
+fungsi dekatTengah(x, y) {
+  misal cx = (lebar - 1) / 2
+  misal cy = (tinggi - 1) / 2
+  hasilkan Math.abs(x - cx) <= 2 dan Math.abs(y - cy) <= 2
+}
+fungsi taruh(x, y) {
+  jika x >= 0 dan x < lebar dan y >= 0 dan y < tinggi {
+    jika dekatTengah(x, y) adalah salah {
+      peta[y][x] = 1
+    }
+  }
+}
+fungsi bangunPeta(lvl) {
+  peta = []
+  untuk y dari 0 sampai tinggi - 1 {
+    misal baris = []
+    untuk x dari 0 sampai lebar - 1 {
+      baris.tambah(0)
+    }
+    peta.tambah(baris)
+  }
+  resetBenih(lvl * 2654435761 + 12345)
+
+  jika lvl % 8 adalah 0 {
+    tipeLevel = "bos"
+  } lain {
+    tipeLevel = "biasa"
+  }
+
+  misal kepadatan = 0,03 + lvl * 0,0006
+  jika tipeLevel adalah "bos" {
+    kepadatan = 0,02
+  }
+  jika kepadatan > 0,12 {
+    kepadatan = 0,12
+  }
+  misal jumlah = Math.floor(kepadatan * lebar * tinggi)
+  jika jumlah > 45 {
+    jumlah = 45
+  }
+
+  untuk c dari 0 sampai jumlah - 1 {
+    misal rx = acakInt(Math.floor(lebar / 2))
+    misal ry = acakInt(Math.floor(tinggi / 2))
+    jika dekatTengah(rx, ry) {
+      lanjut
+    }
+    taruh(rx, ry)
+    taruh(lebar - 1 - rx, tinggi - 1 - ry)
+  }
+}
+
+// --- Sel kosong acak (hindari dinding/ular/bos/powerup/makanan) ---
+fungsi tempatKosong() {
   misal kandidat = [0, 0]
   misal percobaan = 0
   ulang {
-    kandidat = [acak(lebar), acak(tinggi)]
-    misal bentrok = salah
-    untuk setiap seg dalam badan {
-      jika seg[0] adalah kandidat[0] dan seg[1] adalah kandidat[1] {
-        bentrok = benar
-        berhenti
+    kandidat = [acakMain(lebar), acakMain(tinggi)]
+    misal x = kandidat[0]
+    misal y = kandidat[1]
+    misal bebas = benar
+    jika peta[y][x] adalah 1 {
+      bebas = salah
+    }
+    jika bebas {
+      untuk setiap seg dalam badan {
+        jika seg[0] adalah x dan seg[1] adalah y {
+          bebas = salah
+          berhenti
+        }
       }
     }
-    jika bentrok salah {
+    jika bebas dan bos bukan kosong {
+      jika bos.x adalah x dan bos.y adalah y {
+        bebas = salah
+      }
+    }
+    jika bebas dan powerupPeta bukan kosong {
+      jika powerupPeta[1] adalah x dan powerupPeta[2] adalah y {
+        bebas = salah
+      }
+    }
+    jika bebas dan makanan[0] adalah x dan makanan[1] adalah y {
+      bebas = salah
+    }
+    jika bebas {
       berhenti
     }
     percobaan = percobaan + 1
-    jika percobaan > 400 {
+    jika percobaan > 500 {
       berhenti
     }
   }
   hasilkan kandidat
 }
 
-// Mulai (atau ulang) permainan.
-fungsi mulai() {
-  lebar = 21
-  tinggi = 21
+// --- Power-up aktif ---
+fungsi adaDaya(jenis) {
+  untuk setiap d dalam dayaAktif {
+    jika d[0] adalah jenis {
+      hasilkan benar
+    }
+  }
+  hasilkan salah
+}
+fungsi tambahDaya(jenis, tik) {
+  misal baru = []
+  untuk setiap d dalam dayaAktif {
+    jika d[0] bukan jenis {
+      baru.tambah(d)
+    }
+  }
+  baru.tambah([jenis, tik])
+  dayaAktif = baru
+}
+fungsi pakaiPowerup(jenis) {
+  pilih jenis {
+    saat "lambat" {
+      tambahDaya("lambat", Math.floor(50 * fDaya))
+    }
+    saat "cepat" {
+      tambahDaya("cepat", Math.floor(40 * fDaya))
+    }
+    saat "hantu" {
+      tambahDaya("hantu", Math.floor(45 * fDaya))
+    }
+    saat "pengali" {
+      tambahDaya("pengali", Math.floor(50 * fDaya))
+    }
+    saat "kecil" {
+      misal batas = badan.panjang - 3
+      jika batas < 2 {
+        batas = 2
+      }
+      misal baru = []
+      untuk i dari 0 sampai batas - 1 {
+        baru.tambah(badan[i])
+      }
+      badan = baru
+    }
+    saat "perisai" {
+      perisaiAktif = perisaiAktif + 1
+    }
+    saat "bom" {
+      jika bos bukan kosong {
+        bos.hp = bos.hp - 1
+        jika bos.hp <= 0 {
+          selesai = benar
+        }
+      }
+    }
+    lain {
+      // tak dikenal: abaikan
+    }
+  }
+}
+
+// --- Mulai satu level ---
+fungsi mulaiLevel(lvl) {
+  level = lvl
+  bangunPeta(lvl)
   badan = [[10, 10], [9, 10], [8, 10]]
   arah = [1, 0]
   antrian = []
   skor = 0
-  level = 1
-  jumlahMakan = 0
+  dimakan = 0
+  selesai = salah
   hidup = benar
-  tik = 0
-  makanan = tempatMakanan()
+  meter = 0
+  siap = salah
+  waktuBos = 0
+  dayaAktif = []
+  powerupPeta = kosong
+  perisaiAktif = perisaiMulai
+
+  jika tipeLevel adalah "bos" {
+    target = 0
+    misal bh = 3 + Math.floor(lvl / 16)
+    bos = { hp: bh, maks: bh, x: Math.floor(lebar / 2), y: 3, waktu: 0 }
+    // pastikan sel bos bebas
+    peta[3][Math.floor(lebar / 2)] = 0
+  } lain {
+    target = 5 + Math.floor(lvl / 6)
+    jika target > 22 {
+      target = 22
+    }
+    bos = kosong
+  }
+  makanan = tempatKosong()
 }
 
-// Terima arah dari pemain/pengemudi. (dx, dy) dalam {-1, 0, 1}.
-// Menolak arah berlawanan dan mengisi antrean maksimal 3.
+// --- Arah ---
 fungsi tentukanArah(dx, dy) {
   misal terakhir = arah
   jika antrian.panjang > 0 {
@@ -82,9 +331,64 @@ fungsi tentukanArah(dx, dy) {
   }
 }
 
-// Satu langkah simulasi: gerak, tabrakan, makan, level.
+// --- Bos bergerak menuju ular ---
+fungsi gerakBos() {
+  waktuBos = waktuBos + 1
+  misal jeda = 7 - Math.floor(level / 40) - (bos.maks - bos.hp)
+  jika jeda < 3 {
+    jeda = 3
+  }
+  jeda = Math.floor(jeda / fBos)
+  jika jeda < 2 {
+    jeda = 2
+  }
+  jika waktuBos < jeda {
+    hasilkan
+  }
+  waktuBos = 0
+  misal kepala = badan[0]
+  misal dx = 0
+  misal dy = 0
+  jika bos.x < kepala[0] {
+    dx = 1
+  } lain jika bos.x > kepala[0] {
+    dx = -1
+  }
+  jika bos.y < kepala[1] {
+    dy = 1
+  } lain jika bos.y > kepala[1] {
+    dy = -1
+  }
+  // coba gerak; jika kena dinding, coba sumbu lain
+  misal nx = bos.x + dx
+  misal ny = bos.y + dy
+  misal boleh = nx >= 0 dan nx < lebar dan ny >= 0 dan ny < tinggi dan peta[ny][nx] adalah 0
+  jika boleh dan (dx bukan 0 atau dy bukan 0) {
+    bos.x = nx
+    bos.y = ny
+  } lain {
+    // coba hanya satu sumbu
+    jika dx bukan 0 {
+      misal tx = bos.x + dx
+      jika tx >= 0 dan tx < lebar dan peta[bos.y][tx] adalah 0 {
+        bos.x = tx
+      }
+    }
+    jika dy bukan 0 {
+      misal ty = bos.y + dy
+      jika ty >= 0 dan ty < tinggi dan peta[ty][bos.x] adalah 0 {
+        bos.y = ty
+      }
+    }
+  }
+}
+
+// --- Satu langkah simulasi ---
 fungsi langkah() {
-  // Terapkan satu arah dari antrean
+  jika selesai atau hidup adalah salah {
+    hasilkan
+  }
+  // terapkan arah
   jika antrian.panjang > 0 {
     arah = antrian[0]
     misal sisa = []
@@ -93,66 +397,223 @@ fungsi langkah() {
     }
     antrian = sisa
   }
-  tik = tik + 1
 
-  // Kepala baru
   misal kepala = badan[0]
   misal nx = kepala[0] + arah[0]
   misal ny = kepala[1] + arah[1]
 
-  // Nabrak dinding
-  jika nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi {
-    hidup = salah
-    hasilkan
+  // --- tabrak dinding ---
+  misal kenaDinding = nx < 0 atau nx >= lebar atau ny < 0 atau ny >= tinggi
+  jika kenaDinding dan adaDaya("hantu") {
+    // tembus dinding: bungkus ke sisi lain
+    jika nx < 0 {
+      nx = lebar - 1
+    }
+    jika nx >= lebar {
+      nx = 0
+    }
+    jika ny < 0 {
+      ny = tinggi - 1
+    }
+    jika ny >= tinggi {
+      ny = 0
+    }
+    kenaDinding = salah
   }
 
-  // Makan? (tentukan sebelum tabrakan: ekor pindah kecuali sedang makan)
-  misal makan = nx adalah makanan[0] dan ny adalah makanan[1]
-
-  // Nabrak badan sendiri (ekor di luar pemeriksaan jika tidak makan)
-  misal batas = badan.panjang
-  jika makan salah {
-    batas = batas - 1
-  }
-  untuk i dari 0 sampai batas - 1 {
-    jika badan[i][0] adalah nx dan badan[i][1] adalah ny {
+  // --- tabrak dinding (walafiat) ---
+  jika kenaDinding {
+    jika perisaiAktif > 0 {
+      perisaiAktif = perisaiAktif - 1
+    } lain {
       hidup = salah
       hasilkan
     }
   }
 
-  // Geser ular: kepala baru + badan lama (tanpa ekor jika tidak makan)
+  // --- makan? ---
+  misal makan = nx adalah makanan[0] dan ny adalah makanan[1]
+
+  // --- tabrak badan sendiri (ekor pindah jika tidak makan) ---
+  misal batas = badan.panjang
+  jika makan salah {
+    batas = batas - 1
+  }
+  misal kenaDiri = salah
+  untuk i dari 0 sampai batas - 1 {
+    jika badan[i][0] adalah nx dan badan[i][1] adalah ny {
+      kenaDiri = benar
+    }
+  }
+  jika kenaDiri dan adaDaya("hantu") {
+    kenaDiri = salah
+  }
+  jika kenaDiri {
+    jika perisaiAktif > 0 {
+      perisaiAktif = perisaiAktif - 1
+      kenaDiri = salah
+    } lain {
+      hidup = salah
+      hasilkan
+    }
+  }
+
+  // --- tabrak bos ---
+  jika bos bukan kosong {
+    misal kenaBos = bos.x adalah nx dan bos.y adalah ny
+    jika kenaBos {
+      jika siap {
+        // serang!
+        bos.hp = bos.hp - 1
+        meter = 0
+        siap = salah
+        jika bos.hp <= 0 {
+          selesai = benar
+          hasilkan
+        }
+      } lain {
+        jika perisaiAktif > 0 {
+          perisaiAktif = perisaiAktif - 1
+        } lain {
+          hidup = salah
+          hasilkan
+        }
+      }
+    }
+  }
+
+  // --- ambil power-up di peta ---
+  jika powerupPeta bukan kosong {
+    jika powerupPeta[1] adalah nx dan powerupPeta[2] adalah ny {
+      pakaiPowerup(powerupPeta[0])
+      powerupPeta = kosong
+    }
+  }
+
+  // --- geser ular ---
   misal baru = [[nx, ny]]
   untuk i dari 0 sampai batas - 1 {
     baru.tambah(badan[i])
   }
   badan = baru
 
-  // Makan: skor, hitungan, level, makanan baru
+  // --- efek makan ---
   jika makan {
-    skor = skor + 10
-    jumlahMakan = jumlahMakan + 1
-    jika jumlahMakan % 5 adalah 0 {
-      level = level + 1
+    misal poin = Math.floor(10 * fSkor)
+    jika adaDaya("pengali") {
+      poin = poin * 2
     }
-    makanan = tempatMakanan()
+    skor = skor + poin
+    dimakan = dimakan + 1
+    meter = meter + Math.floor(34 * fIsi)
+    jika meter >= 100 {
+      meter = 100
+      siap = benar
+    }
+    jika tipeLevel adalah "biasa" dan dimakan >= target {
+      selesai = benar
+    }
+    // mungkin munculkan power-up
+    jika powerupPeta adalah kosong dan acakMain(100) < 22 {
+      misal jns = "lambat"
+      jika tipeLevel adalah "bos" {
+        jika acakMain(100) < 55 {
+          jns = "bom"
+        }
+      } lain {
+        pilih acakMain(6) {
+          saat 0 jns = "cepat"
+          saat 1 jns = "hantu"
+          saat 2 jns = "pengali"
+          saat 3 jns = "kecil"
+          saat 4 jns = "perisai"
+          lain jns = "lambat"
+        }
+      }
+      misal pos = tempatKosong()
+      powerupPeta = [jns, pos[0], pos[1], Math.floor(70 * fDaya)]
+    }
+    makanan = tempatKosong()
+  }
+
+  // --- hitung mundur daya aktif & power-up di peta ---
+  misal masih = []
+  untuk setiap d dalam dayaAktif {
+    misal s = d[1] - 1
+    jika s > 0 {
+      masih.tambah([d[0], s])
+    }
+  }
+  dayaAktif = masih
+  jika powerupPeta bukan kosong {
+    powerupPeta[3] = powerupPeta[3] - 1
+    jika powerupPeta[3] <= 0 {
+      powerupPeta = kosong
+    }
+  }
+
+  // --- bos bergerak & menangkap ular ---
+  jika bos bukan kosong dan selesai adalah salah {
+    gerakBos()
+    misal kepala2 = badan[0]
+    jika bos.x adalah kepala2[0] dan bos.y adalah kepala2[1] {
+      jika siap {
+        bos.hp = bos.hp - 1
+        meter = 0
+        siap = salah
+        jika bos.hp <= 0 {
+          selesai = benar
+        }
+      } lain {
+        jika perisaiAktif > 0 {
+          perisaiAktif = perisaiAktif - 1
+        } lain {
+          hidup = salah
+        }
+      }
+    }
   }
 }
 
-// Keadaan untuk renderer (dibaca mesin.js tiap frame).
+// --- Keadaan untuk renderer ---
+fungsi kecepatanEfek() {
+  misal k = fCepat
+  jika adaDaya("lambat") {
+    k = k * 0,6
+  }
+  jika adaDaya("cepat") {
+    k = k * 1,3
+  }
+  hasilkan k
+}
 fungsi keadaan() {
   hasilkan {
     badan: badan,
+    arah: arah,
     makanan: makanan,
-    skor: skor,
-    level: level,
-    hidup: hidup,
+    peta: peta,
     lebar: lebar,
     tinggi: tinggi,
-    arah: arah,
-    tik: tik
+    level: level,
+    tipe: tipeLevel,
+    target: target,
+    dimakan: dimakan,
+    skor: skor,
+    hidup: hidup,
+    selesai: selesai,
+    bos: bos,
+    meter: meter,
+    siap: siap,
+    powerup: powerupPeta,
+    daya: dayaAktif,
+    perisai: perisaiAktif,
+    kecepatan: kecepatanEfek(),
+    skin: skin
   }
 }
 
-// Inisialisasi saat program dimuat.
-mulai()
+// --- Mulai petualangan baru (level 1) ---
+fungsi mulaiBaru() {
+  skor = 0
+  mulaiLevel(1)
+}

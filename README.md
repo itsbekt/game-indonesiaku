@@ -72,12 +72,14 @@ http://127.0.0.1:8080 (Windows: jalankan `indk.exe server.idk` dari folder
 suara (WAV dibuat di memori), dan tampilan HTML yang dirender server
 (tanpa JavaScript di browser).
 
-## ULAR — Arcade dalam Bahasa Naskah 🐍
+## ULAR — Arcade 256 Level dalam Bahasa Naskah 🐍
 
-Game ular-ularan (Snake) rasa arcade 90-an yang viral: piksel jadul, suara
-**chiptune**, partikel, getar layar, **mode attract** (AI main sendiri), dan
-papan rekor. **Otak permainannya ditulis dalam Bahasa Naskah** (sintaks Bahasa
-Indonesia) lalu ditranspilasi ke JavaScript; grafis/suaranya mesin JavaScript.
+Upgrade besar game ular-ularan rasa arcade 90-an yang viral: **256 level** dengan
+map prosedural unik, **32 bos**, **7 power-up**, **12 kulit ular** (gaya main beda,
+makin kuat), chiptune, partikel, getar layar, mode attract (AI main sendiri),
+auto-save, dan papan rekor. **Otak permainannya ditulis dalam Bahasa Naskah**
+(sintaks Bahasa Indonesia) lalu ditranspilasi ke JavaScript; grafis/suara/UI-nya
+mesin JavaScript.
 
 Buka **`ular/ular.html`** di peramban — satu file mandiri, tanpa build.
 Detail dan cara main ada di `ular/README.md`.
